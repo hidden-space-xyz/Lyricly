@@ -1,0 +1,137 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hidden-space-xyz/hidden-space-xyz/main/assets/dark/hero-lyricly.svg" />
+    <img src="https://raw.githubusercontent.com/hidden-space-xyz/hidden-space-xyz/main/assets/light/hero-lyricly.svg" width="100%" alt="Lyricly. Turn a song and its lyrics into a cinematic video." />
+  </picture>
+</p>
+
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python_3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" />
+  <img alt="NVIDIA CUDA" src="https://img.shields.io/badge/NVIDIA_CUDA-76B900?style=for-the-badge&logo=nvidia&logoColor=white" />
+  <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-007808?style=for-the-badge&logo=ffmpeg&logoColor=white" />
+  <img alt="License" src="https://img.shields.io/badge/GPL--3.0-red?style=for-the-badge&logo=gnu&logoColor=white" />
+</p>
+
+# 🌘 Lyricly
+
+**Lyricly turns a song and its lyrics into a cinematic lyric video, rendered on your own GPU.**
+
+Give it an audio file and a text file. It finds when each word is sung, writes a script that decides how the words
+enter, move and leave, and renders a video of up to 4K at 60 fps: a total eclipse over a lake whose light, weather and
+water follow the intensity of the song.
+
+<p align="center">
+  <img width="100%" alt="Four frames of the example, from the calm opening to the burning finale" src="docs/images/example.jpg" />
+</p>
+
+## Features
+
+- **Word by word** — Demucs isolates the voice, Whisper transcribes it and the real lyrics are aligned to it
+- **Automatic script** — Typefaces, rows, entrances, exits and word effects are chosen for you, in a text file you can edit
+- **A scene that reacts** — Waves, wind, fire, clouds and colour follow the sections of the song; drums, bass and voice move the light and the camera
+- **Words in the scene** — The corona lights them, the water reflects them, and they can burn, shatter, freeze, drip or turn to dust
+- **Procedural picture** — Everything except the silhouettes of the reeds is computed on the GPU, with no stock footage and no image generator
+- **Free and open source** — Forever
+
+## Getting started
+
+You need Python 3.11 or later, [FFmpeg](https://ffmpeg.org/download.html) in the `PATH` and an NVIDIA card with
+CUDA. Without the card Lyricly falls back to the processor, which is far too slow for a whole video.
+
+Install the CUDA build of PyTorch first, with the command that
+[pytorch.org](https://pytorch.org/get-started/locally/) gives for your system. Then:
+
+```bash
+git clone https://github.com/hidden-space-xyz/Lyricly.git
+cd Lyricly
+pip install -e ".[analysis]"
+```
+
+The `analysis` extra adds Demucs and faster-whisper, whose models take a few gigabytes and are downloaded the first
+time they are used. Without it you can still render projects that already have their `input/timing.json`, such as the
+example: the opening of Lord Byron's *Darkness* (1816) over a synthesized instrumental.
+
+```bash
+python examples/darkness/synthesize.py
+lyricly make examples/darkness
+```
+
+## Usage
+
+Create a project with your song and its lyrics, and make the video:
+
+```bash
+lyricly new "songs/My Song" --audio my-song.wav --lyrics my-lyrics.txt
+lyricly make "songs/My Song"
+```
+
+Each song has its own folder, named after its title, with two folders inside: `input`, with the audio, the lyrics and
+the files you can edit, and `output`, with everything that Lyricly generates. The result is
+`songs/My Song/output/My Song.mp4`. The lyrics are plain text, with one verse per line and a blank line
+between stanzas. You can set the intensity of each part with `[SOFT]`, `[NORMAL]`, `[INTENSE]` or `[VERY INTENSE]`;
+without those tags it is measured from the music:
+
+```text
+[SOFT]
+First verse of the song
+Second verse of the song
+
+[INTENSE]
+First verse of the chorus
+```
+
+`make` runs every stage in a row. Add `--resolution`, `--fps` or `--preset` to choose the
+[size, frame rate and codec](docs/configuration.md#video-options) of the video. To refine the result, run them one by one:
+
+| Command                                  | What you can do                                                      | Writes                         |
+| ---------------------------------------- | -------------------------------------------------------------------- | ------------------------------ |
+| `lyricly analyze <project>`              | Time the words and measure the music                                 | `input/timing.json`            |
+| `lyricly script <project>`               | Get a first script, ready to edit                                    | `input/script.txt`             |
+| `lyricly stills <project> 12 47.5`       | See single frames, at the seconds you choose                         | `output/work/stills/`          |
+| `lyricly preview <project> 22-39 98-112` | Watch some fragments, joined with crossfades, before the whole video | `output/<project>-preview.mp4` |
+| `lyricly render <project>`               | Render the whole video                                               | `output/<project>.mp4`         |
+
+A verse of the script looks like this:
+
+```text
+@in:gust @font:playfair @out:glass Every window<shout,shatter> | in the house / fell into | the cold<ice,freeze> sea
+```
+
+[docs/script-format.md](docs/script-format.md) describes the directives, the typefaces and the 49 word effects, and
+[docs/configuration.md](docs/configuration.md) the settings, curves and events of each song.
+
+> [!NOTE]
+> - There is one visual theme, the eclipse, always in 16:9.
+> - The included typefaces are only sure to cover the Latin alphabet, and the automatic effects that depend on the
+>   meaning of a word only know English and Spanish.
+> - Choirs, heavy vocal effects and very fast delivery may need corrections in `input/timing.json`.
+
+## Technology
+
+| Area     | Built with                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Analysis | Demucs for the voice and the drums, Whisper large-v3 through faster-whisper for the words        |
+| Picture  | PyTorch on CUDA: ray-marched clouds, a spectral ocean surface and compositing in linear light    |
+| Text     | Pillow, with eleven open typefaces included                                                      |
+| Video    | FFmpeg, with H.264, H.265 or AV1 from NVENC ([options](docs/configuration.md#video-options))     |
+| Design   | A frame depends only on its time, except for the grain, so segments render in separate processes |
+
+[docs/architecture.md](docs/architecture.md) explains how the code is organised and how a frame is made.
+
+## Get involved
+
+- **Improve it** — [Report bugs or suggest features](https://github.com/hidden-space-xyz/Lyricly/issues) or, to work on the code, start with [docs/architecture.md](docs/architecture.md)
+
+## License
+
+Free software, released under the [GNU General Public License v3.0](LICENSE). The included typefaces remain under the
+[SIL Open Font License 1.1](src/lyricly/assets/fonts/OFL.txt). Make sure you have the rights to the songs and the
+lyrics that you use.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hidden-space-xyz/hidden-space-xyz/main/assets/dark/tide-lyricly.svg" />
+    <img src="https://raw.githubusercontent.com/hidden-space-xyz/hidden-space-xyz/main/assets/light/tide-lyricly.svg" width="100%" alt="" />
+  </picture>
+</p>

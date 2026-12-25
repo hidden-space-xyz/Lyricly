@@ -1,0 +1,12 @@
+/.tools/
+/songs/
+output/
+.venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
+*.mp4
+*.wav
+*.mp3
+*.flac

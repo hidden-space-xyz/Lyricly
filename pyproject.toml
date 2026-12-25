@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lyricly"
+description = "Turn a song and its lyrics into a cinematic lyric video, rendered on the GPU"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE", "src/lyricly/assets/fonts/OFL.txt"]
+keywords = ["lyric-video", "music", "video-generation", "whisper", "demucs", "pytorch"]
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=11.3",
+    "soundfile>=0.12",
+    "torch>=2.4",
+]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+analysis = [
+    "demucs>=4.0",
+    "faster-whisper>=1.1",
+]
+
+[project.scripts]
+lyricly = "lyricly.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "lyricly.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lyricly = ["assets/fonts/*", "assets/reeds/*"]

@@ -1,0 +1,117 @@
+# Configuration
+
+## Project folder
+
+Each song has a folder named after its title, such as `songs/My Song`, with an `input` folder and an `output` folder.
+
+| File | Contents |
+| --- | --- |
+| `input/song.toml` | Settings |
+| `input/song.wav` | The song, in any format that FFmpeg and libsndfile can read, such as WAV, FLAC or MP3 |
+| `input/lyrics.txt` | Plain lyrics |
+| `input/timing.json` | Start and end of each word, in seconds |
+| `input/script.txt` | How each verse is shown |
+| `output/<project>.mp4` | The video |
+| `output/<project>-preview.mp4` | The last preview |
+| `output/work/` | Intermediate files, which can be deleted: they are created again when needed |
+
+If you delete `output/work/`, run `lyricly analyze` before rendering again.
+
+## song.toml
+
+Only `audio` is required. Its path is relative to the `input` folder.
+
+```toml
+title = "My song"
+audio = "song.wav"
+language = "en"
+
+[vocals]
+start = 22.4
+end = 181.0
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `title` | Title in the metadata of the video |
+| `language` | Language code of the lyrics; detected when omitted |
+| `vocals.start`, `vocals.end` | Start of the first word and end of the last one, when the analysis gets them wrong. They are applied by `analyze` |
+
+### Curves
+
+The scene follows curves that are derived from the sections. The `[curves]` table replaces any of them with a list of `[seconds, value]` points, joined with smooth easing:
+
+```toml
+[curves]
+wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
+```
+
+| Curve | Controls | From soft to very intense |
+| --- | --- | --- |
+| `swell` | Height of the waves | 0.07 to 1.3 |
+| `fire` | Flames, sparks and camera tremor | 0 to 1.28 |
+| `heat` | Colour, from blue through violet to red | 0 to 1 |
+| `silt` | Mud stirred up in the water | 0 to 1 |
+| `clouds` | Cloud cover | 0.34 to 0.55 |
+| `wind` | Clouds, reeds and dust | 0.6 to 3.7 |
+| `light` | Brightness of the corona | 1 to 1.22 |
+| `zoom` | Size of the corona | 1 to 1.06 |
+| `fade` | Fade from and to black | 0 or 1 |
+
+### Events
+
+The `[events]` table replaces the automatic one-off events. An empty list removes them.
+
+```toml
+[events]
+drops = [1.1, 2.5, 4.3]
+lightning = [[159.0, 1560, 1700]]
+light_beams = [[61.9, 67.4]]
+```
+
+| Event | Each entry | Automatic |
+| --- | --- | --- |
+| `drops` | Second at which a drop falls on the lake | Notes of the intro and the outro |
+| `shooting_stars` | `[second, x0, h0, x1, h1, duration, tail]`: from `x0, h0` to `x1, h1`, in pixels from the centre of the disc | Intro, outro and long calm sections |
+| `lightning` | `[second, x0, x1]`: horizontal pixel at the top and at the horizon | Very intense sections |
+| `light_pulses` | Second at which the corona brightens | None |
+| `light_beams` | `[start, end]` of a vertical beam that divides the disc | None |
+
+## Environment variables
+
+| Variable | Meaning |
+| --- | --- |
+| `LYRICLY_FFMPEG` | Path of the FFmpeg executable. By default it is looked for in the `PATH`, and then in `.tools/ffmpeg` of the current folder |
+| `LYRICLY_WHISPER` | Name or folder of the faster-whisper model. By default, `.tools/whisper-large-v3` of the current folder if it exists, or `large-v3` |
+
+## Video options
+
+`preview`, `render` and `make` accept these options, which can be combined:
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `--resolution` | `720p` (HD), `1080p` (Full HD), `1440p` (Quad HD) or `4k` (4K UHD) | `1080p` |
+| `--fps` | `60` or `30` | `60` |
+| `--preset` | `h264`, `h265` or `av1` | `h264` |
+
+```
+lyricly render "songs/My Song" --resolution 4k --fps 30 --preset av1
+```
+
+The picture is drawn at the chosen resolution, not enlarged, and the composition and the animation are the same with any of them. `stills` also accepts `--resolution`.
+
+### Codec presets
+
+The three presets encode with NVENC and are set to a similar quality:
+
+| Preset | Codec | Quality | When to use it |
+| --- | --- | --- | --- |
+| `h264` (default) | H.264 | `cq 21` | Uploading and sharing: it plays almost everywhere |
+| `h265` | H.265 (HEVC) | `cq 21` | Devices that play H.265 but not AV1 |
+| `av1` | AV1 | `cq 26` | The smallest file |
+
+`h264` falls back to x264 when NVENC is not available. `h265` and `av1` need a graphics card that can encode them; for AV1, a GeForce RTX 40 or later.
+
+## Performance
+
+A song is rendered in segments of up to 55 seconds, two at a time. Use `--jobs 1` if the graphics card runs out of memory.

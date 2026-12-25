@@ -1,0 +1,401 @@
+{
+ "language": "en",
+ "verses": [
+  {
+   "words": [
+    {
+     "text": "I",
+     "start": 10.6,
+     "end": 10.805
+    },
+    {
+     "text": "had",
+     "start": 10.805,
+     "end": 11.146
+    },
+    {
+     "text": "a",
+     "start": 11.146,
+     "end": 11.351
+    },
+    {
+     "text": "dream,",
+     "start": 11.351,
+     "end": 11.897
+    },
+    {
+     "text": "which",
+     "start": 11.897,
+     "end": 12.375
+    },
+    {
+     "text": "was",
+     "start": 12.375,
+     "end": 12.716
+    },
+    {
+     "text": "not",
+     "start": 12.716,
+     "end": 13.058
+    },
+    {
+     "text": "all",
+     "start": 13.058,
+     "end": 13.399
+    },
+    {
+     "text": "a",
+     "start": 13.399,
+     "end": 13.604
+    },
+    {
+     "text": "dream.",
+     "start": 13.604,
+     "end": 14.15
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "text": "The",
+     "start": 14.15,
+     "end": 14.473
+    },
+    {
+     "text": "bright",
+     "start": 14.473,
+     "end": 14.989
+    },
+    {
+     "text": "sun",
+     "start": 14.989,
+     "end": 15.312
+    },
+    {
+     "text": "was",
+     "start": 15.312,
+     "end": 15.635
+    },
+    {
+     "text": "extinguish'd,",
+     "start": 15.635,
+     "end": 16.603
+    },
+    {
+     "text": "and",
+     "start": 16.603,
+     "end": 16.925
+    },
+    {
+     "text": "the",
+     "start": 16.925,
+     "end": 17.248
+    },
+    {
+     "text": "stars",
+     "start": 17.248,
+     "end": 17.7
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "text": "Did",
+     "start": 17.7,
+     "end": 18.062
+    },
+    {
+     "text": "wander",
+     "start": 18.062,
+     "end": 18.642
+    },
+    {
+     "text": "darkling",
+     "start": 18.642,
+     "end": 19.366
+    },
+    {
+     "text": "in",
+     "start": 19.366,
+     "end": 19.656
+    },
+    {
+     "text": "the",
+     "start": 19.656,
+     "end": 20.018
+    },
+    {
+     "text": "eternal",
+     "start": 20.018,
+     "end": 20.67
+    },
+    {
+     "text": "space,",
+     "start": 20.67,
+     "end": 21.25
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "text": "Rayless,",
+     "start": 21.25,
+     "end": 21.99
+    },
+    {
+     "text": "and",
+     "start": 21.99,
+     "end": 22.359
+    },
+    {
+     "text": "pathless,",
+     "start": 22.359,
+     "end": 23.173
+    },
+    {
+     "text": "and",
+     "start": 23.173,
+     "end": 23.543
+    },
+    {
+     "text": "the",
+     "start": 23.543,
+     "end": 23.913
+    },
+    {
+     "text": "icy",
+     "start": 23.913,
+     "end": 24.282
+    },
+    {
+     "text": "earth",
+     "start": 24.282,
+     "end": 24.8
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "text": "Swung",
+     "start": 24.8,
+     "end": 25.244
+    },
+    {
+     "text": "blind",
+     "start": 25.244,
+     "end": 25.688
+    },
+    {
+     "text": "and",
+     "start": 25.688,
+     "end": 26.004
+    },
+    {
+     "text": "blackening",
+     "start": 26.004,
+     "end": 26.765
+    },
+    {
+     "text": "in",
+     "start": 26.765,
+     "end": 27.019
+    },
+    {
+     "text": "the",
+     "start": 27.019,
+     "end": 27.336
+    },
+    {
+     "text": "moonless",
+     "start": 27.336,
+     "end": 27.97
+    },
+    {
+     "text": "air;",
+     "start": 27.97,
+     "end": 28.35
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "text": "Morn",
+     "start": 28.35,
+     "end": 28.717
+    },
+    {
+     "text": "came",
+     "start": 28.717,
+     "end": 29.084
+    },
+    {
+     "text": "and",
+     "start": 29.084,
+     "end": 29.391
+    },
+    {
+     "text": "went—and",
+     "start": 29.391,
+     "end": 30.003
+    },
+    {
+     "text": "came,",
+     "start": 30.003,
+     "end": 30.431
+    },
+    {
+     "text": "and",
+     "start": 30.431,
+     "end": 30.737
+    },
+    {
+     "text": "brought",
+     "start": 30.737,
+     "end": 31.288
+    },
+    {
+     "text": "no",
+     "start": 31.288,
+     "end": 31.533
+    },
+    {
+     "text": "day,",
+     "start": 31.533,
+     "end": 31.9
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "text": "And",
+     "start": 31.9,
+     "end": 32.248
+    },
+    {
+     "text": "men",
+     "start": 32.248,
+     "end": 32.596
+    },
+    {
+     "text": "forgot",
+     "start": 32.596,
+     "end": 33.153
+    },
+    {
+     "text": "their",
+     "start": 33.153,
+     "end": 33.64
+    },
+    {
+     "text": "passions",
+     "start": 33.64,
+     "end": 34.336
+    },
+    {
+     "text": "in",
+     "start": 34.336,
+     "end": 34.615
+    },
+    {
+     "text": "the",
+     "start": 34.615,
+     "end": 34.963
+    },
+    {
+     "text": "dread",
+     "start": 34.963,
+     "end": 35.45
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "text": "Of",
+     "start": 35.45,
+     "end": 35.746
+    },
+    {
+     "text": "this",
+     "start": 35.746,
+     "end": 36.19
+    },
+    {
+     "text": "their",
+     "start": 36.19,
+     "end": 36.707
+    },
+    {
+     "text": "desolation;",
+     "start": 36.707,
+     "end": 37.669
+    },
+    {
+     "text": "and",
+     "start": 37.669,
+     "end": 38.039
+    },
+    {
+     "text": "all",
+     "start": 38.039,
+     "end": 38.408
+    },
+    {
+     "text": "hearts",
+     "start": 38.408,
+     "end": 39.0
+    }
+   ]
+  },
+  {
+   "words": [
+    {
+     "text": "Were",
+     "start": 39.0,
+     "end": 39.433
+    },
+    {
+     "text": "chill'd",
+     "start": 39.433,
+     "end": 40.083
+    },
+    {
+     "text": "into",
+     "start": 40.083,
+     "end": 40.517
+    },
+    {
+     "text": "a",
+     "start": 40.517,
+     "end": 40.733
+    },
+    {
+     "text": "selfish",
+     "start": 40.733,
+     "end": 41.383
+    },
+    {
+     "text": "prayer",
+     "start": 41.383,
+     "end": 41.961
+    },
+    {
+     "text": "for",
+     "start": 41.961,
+     "end": 42.322
+    },
+    {
+     "text": "light.",
+     "start": 42.322,
+     "end": 42.9
+    }
+   ]
+  }
+ ]
+}
