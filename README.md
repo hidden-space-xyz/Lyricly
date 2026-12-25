@@ -30,6 +30,7 @@ water follow the intensity of the song.
 - **Word by word** — Demucs isolates the voice, Whisper transcribes it and the real lyrics are aligned to it
 - **Automatic script** — Typefaces, rows, entrances and exits are chosen for you, in a text file you can edit
 - **A scene that reacts** — Waves, wind, fire, clouds and colour follow the sections of the song; drums, bass and voice move the light and the camera
+- **A title in the stars** — A shooting star crosses the sky, its dust settles into the name of the song and the wind carries it away
 - **Words in the scene** — The corona lights them, the water reflects them, and a tag in the lyrics makes them burn, shatter, freeze, drip or turn to dust
 - **Procedural picture** — Everything except the silhouettes of the reeds is computed on the GPU, with no stock footage and no image generator
 - **Free and open source** — Forever

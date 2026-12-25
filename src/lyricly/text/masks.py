@@ -1,8 +1,9 @@
-"""Draw every word of the script as a grayscale mask at a large size."""
+"""Draw every word of the script, and the title, as grayscale masks at a large size."""
 
 import math
+from itertools import combinations
 
-from PIL import Image, ImageDraw, ImageFont, features
+from PIL import Image, ImageChops, ImageDraw, ImageFont, features
 
 from ..errors import LyriclyError
 from ..project import write_json
@@ -11,6 +12,8 @@ from .fonts import FLOURISHES, FONTS, SHOUT, x_height_ratio
 X_HEIGHT = 150
 PADDING = 6
 LIGATURES_OFF = ["-dlig", "-hlig"]
+TITLE_FONT = "parisienne"
+TITLE_LEADING = 300
 
 
 def word_style(word, font, turn):
@@ -40,6 +43,33 @@ def draw_word(text, name, factor, extra_ink):
     image = Image.new("L", (math.ceil(right) + PADDING - x0, math.ceil(bottom) + PADDING - y0))
     ImageDraw.Draw(image).text((-x0, -y0), text, fill=255, font=font, anchor="ls", stroke_width=stroke, **options)
     return image, x0, font.getlength(text, **options), -y0
+
+
+def stack_rows(rows):
+    """Draw rows of text centred one below the other, with the thin strokes that a large size allows."""
+    drawings = [draw_word(row, TITLE_FONT, 1.0, -FONTS[TITLE_FONT].ink) for row in rows]
+    tops = [k * TITLE_LEADING - base for k, (_, _, _, base) in enumerate(drawings)]
+    images = [image for image, *_ in drawings]
+    top, bottom = min(tops), max(y + image.height for y, image in zip(tops, images))
+    canvas = Image.new("L", (max(image.width for image in images), bottom - top))
+    for y, image in zip(tops, images):
+        x = (canvas.width - image.width) // 2
+        box = x, y - top, x + image.width, y - top + image.height
+        canvas.paste(ImageChops.lighter(canvas.crop(box), image), box)
+    return canvas
+
+
+def draw_title(title, width, height, x_height):
+    """Draw the title in up to three rows, as large as the limits allow, and return the image and its scale."""
+    words, best, scale = title.split() or [title], None, 0.0
+    for count in range(1, min(3, len(words)) + 1):
+        cuts = [(0, *middle, len(words)) for middle in combinations(range(1, len(words)), count - 1)]
+        options = [[" ".join(words[a:b]) for a, b in zip(cut, cut[1:])] for cut in cuts]
+        image = stack_rows(min(options, key=lambda rows: max(map(len, rows))))
+        fitted = min(width / image.width, height / image.height, x_height / X_HEIGHT)
+        if fitted > 1.15 * scale:
+            best, scale = image, fitted
+    return best, scale
 
 
 def draw_masks(project, verses):

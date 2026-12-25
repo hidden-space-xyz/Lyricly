@@ -34,7 +34,7 @@ end = 181.0
 
 | Setting | Meaning |
 | --- | --- |
-| `title` | Title in the metadata of the video |
+| `title` | Title shown at the beginning and in the metadata of the video; the name of the folder when omitted |
 | `language` | Language code of the lyrics; detected when omitted |
 | `background` | Background of the video. There is one for now, `eclipse_lake`, a total eclipse over a lake, which is also the default |
 | `vocals.start`, `vocals.end` | Start of the first word and end of the last one, when the analysis gets them wrong. They are applied by `analyze` |
@@ -73,6 +73,7 @@ light_beams = [[61.9, 67.4]]
 
 | Event | Each entry | Automatic |
 | --- | --- | --- |
+| `title` | `[start, end]` of the title of the song. The dust of a shooting star writes it in the sky and the wind carries it away before `end`. If no star of `shooting_stars` passes within a second of `start`, one is added | Intro, when the first word is sung after second 7 |
 | `drops` | Second at which a drop falls on the lake | Notes of the intro and the outro |
 | `shooting_stars` | `[second, x0, h0, x1, h1, duration, tail]`: from `x0, h0` to `x1, h1`, in pixels from the centre of the disc | Intro, outro and long calm sections |
 | `lightning` | `[second, x0, x1]`: horizontal pixel at the top and at the horizon | Very intense sections |

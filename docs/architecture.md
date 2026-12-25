@@ -38,7 +38,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 
 ## Text
 
-`masks.py` draws each word at a large size. `layout.py` tries row groupings, gaps and sizes for every verse and keeps the one that best fills the area that the background leaves for the words, using the outline of the ink so that rows interlock without touching. Both steps are skipped while the words, their styles, the fonts, the area and this code stay the same.
+`masks.py` draws each word at a large size. `layout.py` tries row groupings, gaps and sizes for every verse and keeps the one that best fills the area that the background leaves for the words, using the outline of the ink so that rows interlock without touching. Both steps are skipped while the words, their styles, the fonts, the area and this code stay the same. `masks.py` also draws the title, in up to three rows, when a scene is created.
 
 ## Animation
 
@@ -58,6 +58,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | `lens.py` | Camera shake, heat haze, glow, tone mapping, grain and conversion to the format of the encoder |
 | `rhythm.py` | Drums and voice as curves |
 | `sky.py` | Stars, ray-marched clouds and meteors |
+| `title.py` | The title of the song, written in the sky with the dust of a meteor |
 | `core.py` | Camera, noise, blur and image sampling |
 | `kernels/` | Shared CUDA kernels |
 
@@ -74,7 +75,7 @@ Each folder of `backgrounds/` is a background, and its name is the value of `bac
 | File | Contents |
 | --- | --- |
 | `__init__.py` | What the rest of the program needs to know: `AREA` and `Timeline` |
-| `composition.py` | Height of the water and size of the disc |
+| `composition.py` | Height of the water, size of the disc and room for the title |
 | `timeline.py` | Curves, events and camera tilt |
 | `palette.py` | Colours of each intensity |
 | `scene.py` | Composes each frame, with the reeds and the sparks |

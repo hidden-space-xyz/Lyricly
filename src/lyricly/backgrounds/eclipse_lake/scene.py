@@ -12,7 +12,8 @@ from ...geometry import CX, FOCAL, frame, H, TICKS
 from ...render import scene
 from ...render.core import Camera, DEVICE, direction, downsample, gaussian_blur, pixel_centers, read_png, smoothstep_t, upsample
 from ...render.sky import Sky
-from .composition import WATERLINE
+from ...render.title import Title
+from .composition import title_width, WATERLINE
 from .eclipse import Eclipse
 from .kernels import load
 from .palette import COLORS, palette
@@ -31,6 +32,7 @@ class Scene(scene.Scene):
         super().__init__(project, verses, timeline)
         self.rows = frame.rows_above(WATERLINE)
         self.sky = Sky(self.n1, self.n3, WATERLINE)
+        self.titles = [Title(project.title, timeline.title_star(start), end, timeline.tilt_at, WATERLINE, title_width, self.n1, self.n3) for start, end in timeline.title]
         self.eclipse = Eclipse(self.n1, self.n2, self.n3)
         self.water = Water(self.n1, self.n3)
         times = [k / TICKS for k in range(self.ticks)]
@@ -84,6 +86,7 @@ class Scene(scene.Scene):
             self.sky.shooting_star((t - t0) / duration, direction(x0, h0, self.timeline.tilt_at(t0)), direction(x1, h1, self.timeline.tilt_at(t0 + duration)), tail, camera)
             for t0, x0, h0, x1, h1, duration, tail in self.timeline.shooting_stars
         ]
+        trails += [title.draw(t, camera, p["tone"]) for title in self.titles]
         trails = [trail for trail in trails if trail is not None]
         bolt, flash = colors, 0.0
         for t0, drawing in self.bolts:
