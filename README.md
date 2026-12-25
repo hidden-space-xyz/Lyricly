@@ -121,7 +121,7 @@ A verse of the script looks like this:
 | Analysis | Demucs for the voice and the drums, Whisper large-v3 through faster-whisper for the words        |
 | Picture  | PyTorch and CUDA kernels: ray-marched clouds, a spectral ocean surface and compositing in linear light    |
 | Text     | Pillow, with eleven open typefaces included                                                      |
-| Video    | FFmpeg, with H.264, H.265 or AV1 from NVENC ([options](docs/configuration.md#video-options))     |
+| Video    | FFmpeg, with H.264, or 10-bit H.265 or AV1, from NVENC ([options](docs/configuration.md#video-options)) |
 | Design   | A frame depends only on its time, except for the grain, so segments render in separate processes |
 
 [docs/architecture.md](docs/architecture.md) explains how the code is organised and how a frame is made.

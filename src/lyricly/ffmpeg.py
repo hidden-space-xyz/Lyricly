@@ -14,10 +14,11 @@ AAC = ["-c:a", "aac", "-b:a", "320k"]
 NVENC = ["-preset", "p6", "-tune", "hq", "-rc", "vbr", "-b:v", "0", "-bf", "3", "-spatial-aq", "1", "-temporal-aq", "1"]
 PRESETS = {
     "h264": ["h264_nvenc", "-cq", "21", "-profile:v", "high"],
-    "h265": ["hevc_nvenc", "-cq", "21", "-tag:v", "hvc1"],
+    "h265": ["hevc_nvenc", "-cq", "21", "-profile:v", "main10", "-tag:v", "hvc1"],
     "av1": ["av1_nvenc", "-cq", "26"],
 }
 DEFAULT_PRESET = "h264"
+DEEP = "h265", "av1"
 
 
 @lru_cache(maxsize=None)
@@ -51,13 +52,16 @@ def video_codec(preset=DEFAULT_PRESET):
 
 
 def open_encoder(output, audio=None, start=0.0, duration=None, preset=DEFAULT_PRESET):
-    """Start an encoder that takes raw RGB frames on its standard input."""
+    """Start an encoder that takes raw frames on its standard input: P010 for the presets of ``DEEP``, which have 10 bits, and RGB for the rest."""
+    pixels, convert = "rgb24", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
+    if preset in DEEP:
+        pixels, convert = "p010le", "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
     sound = ["-ss", f"{start:.4f}", "-t", f"{duration:.4f}", "-i", str(audio)] if audio else []
     tracks = ["-map", "0:v", "-map", "1:a", *AAC] if audio else ["-map", "0:v"]
     return subprocess.Popen(
         [
-            ffmpeg_path(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{frame.width}x{frame.height}", "-r", str(frame.fps), "-i", "-",
-            *sound, *tracks, "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", *video_codec(preset), *BT709, "-movflags", "+faststart", str(output),
+            ffmpeg_path(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", pixels, "-s", f"{frame.width}x{frame.height}", "-r", str(frame.fps), "-i", "-",
+            *sound, *tracks, "-vf", convert, *video_codec(preset), *BT709, "-movflags", "+faststart", str(output),
         ],
         stdin=subprocess.PIPE,
     )
@@ -96,6 +100,6 @@ def crossfade(clips, output, fade=0.6, preset=DEFAULT_PRESET):
         video, sound, total = f"v{k}", f"a{k}", total + duration - fade
     inputs = [argument for path, _ in clips for argument in ("-i", path)]
     run(
-        *inputs, "-filter_complex", ";".join(graph), "-map", f"[{video}]", "-map", f"[{sound}]", *video_codec(preset), "-pix_fmt", "yuv420p",
+        *inputs, "-filter_complex", ";".join(graph), "-map", f"[{video}]", "-map", f"[{sound}]", *video_codec(preset), "-pix_fmt", "p010le" if preset in DEEP else "yuv420p",
         *BT709, *AAC, "-movflags", "+faststart", output,
     )

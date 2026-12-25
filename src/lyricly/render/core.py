@@ -88,13 +88,6 @@ def sample_noise(tex, u, v):
     return F.grid_sample(tex, grid.view(1, -1, u.shape[-1], 2), mode="bilinear", padding_mode="border", align_corners=False).view(u.shape)
 
 
-def sample_image(img, px, py, border="zeros"):
-    """Read an image at the given positions, measured from its corner."""
-    height, width = (size / frame.density for size in img.shape[-2:])
-    grid = torch.stack((px / width * 2 - 1, py / height * 2 - 1), -1)[None]
-    return F.grid_sample(img[None], grid, mode="bilinear", padding_mode=border, align_corners=False)[0]
-
-
 _kernels = {}
 
 

@@ -5,9 +5,9 @@ import math
 import torch
 
 from ..geometry import frame
-from .core import DEVICE, gaussian_blur, pixel_centers
+from .core import DEVICE, gaussian_blur
 from .kernels import load
-from .word_looks import LOOKS, Patch, read_ink
+from .word_looks import Ink, LOOKS, Patch
 
 LENS = 1300.0
 NEUTRAL = dict(
@@ -25,7 +25,10 @@ class WordShapes:
     def __init__(self, fine_noise, soft_noise, floor):
         self.rows = frame.rows_above(floor)
         self.letter, self.paint_kernel = load("words", "letter", "paint", FLOOR=floor)
-        self.looks = [look(soft_noise, fine_noise) for look in LOOKS]
+        names = ["warp", "shatter", "fly", *(f"{look.key}_{stage}" for look in (Ink, *LOOKS) for stage in look.stages)]
+        kernels = dict(zip(names, load("looks", *names, LENS=LENS, SMEAR_STEPS=round(56 * max(1.0, frame.density)))))
+        self.warp_kernel, self.ink = kernels["warp"], Ink(kernels, soft_noise, fine_noise)
+        self.looks = [look(kernels, soft_noise, fine_noise) for look in LOOKS]
 
     def bounds(self, p, q, looks, blur, rot):
         """Centre of a word and region of the frame, in pixels, that it can touch in its current state."""
@@ -41,17 +44,6 @@ class WordShapes:
         y1 = min(self.rows, int((cy + (height - p["base"] + p["pivot"]) * q["sy"] + low) * s) + 1)
         return cx, cy, x0, x1, y0, y1
 
-    def spin(self, x, y, turn):
-        """Undo a rotation in perspective around the vertical or the horizontal axis."""
-        axis, angle = turn
-        if axis == "x":
-            y, x = self.spin(y, x, ("y", angle))
-            return x, y
-        c, s = math.cos(angle), math.sin(angle)
-        c = math.copysign(max(abs(c), 0.02), c)
-        plane = x * LENS / (LENS * c - x * s)
-        return plane, y * (LENS + plane * s) / LENS
-
     def plain(self, p, q, rot, cx, cy, x0, y0, columns, rows):
         """Draw a word that only moves, turns, stretches or is being written."""
         g = math.radians(rot)
@@ -63,6 +55,18 @@ class WordShapes:
         )
         return a
 
+    def warp(self, p, q, t, rot, cx, cy, x0, y0, columns, rows):
+        """Find the point of the word that each pixel sees when it moves, turns or stretches."""
+        size, g = (rows, columns), math.radians(rot)
+        patch = Patch(*(torch.empty(*planes, *size, device=DEVICE) for planes in ((2,), (), (3,))), t, rot, cx - x0 / frame.density, cy - y0 / frame.density)
+        axis, angle = q["turn"] or (None, 0.0)
+        cosine, light = math.cos(angle), q["light"] * (0.40 + 0.60 * abs(math.cos(angle)))
+        self.warp_kernel(
+            *size, patch.place, patch.ink, patch.color, p["measures"], q["color"], *size, patch.left, patch.top, math.cos(g), math.sin(g),
+            (None, "x", "y").index(axis), math.copysign(max(abs(cosine), 0.02), cosine), math.sin(angle), float(q["skew"]), float(q["sx"]), float(q["sy"]), float(light),
+        )
+        return patch
+
     def soften(self, q, a, blur):
         """Blur a word that is out of focus or moving fast."""
         if blur > 0.3 or q["blur_x"] > 0.5:
@@ -71,11 +75,11 @@ class WordShapes:
 
     def paint(self, layers, drawing, alpha, mirror_alpha):
         """Composite a word over the layer of the words and over the layer of their reflection."""
-        (rows, columns), a, c = drawing
-        self.paint_kernel(*a.shape, layers, a.contiguous(), c.contiguous(), int(c.shape[-1] > 1), *a.shape, rows.start, columns.start, *layers.shape[2:], float(alpha), float(mirror_alpha))
+        (rows, columns), a, c, light = drawing
+        self.paint_kernel(*a.shape, layers, a.contiguous(), c.contiguous(), int(c.shape[-1] > 1), *a.shape, rows.start, columns.start, *layers.shape[2:], float(light), float(alpha), float(mirror_alpha))
 
     def trace(self, p, q, t):
-        """Return the region, the opacity and the colour of a word, or ``None`` when it is off screen."""
+        """Return the region, the opacity, the colour and the light of a word, or ``None`` when it is off screen."""
         blur, rot = q["blur"] * (0.6 + 0.4 * p["unit"]), q["rot"] + p["tilt"]
         q = {**q, "sx": max(q["sx"], 0.05), "sy": max(q["sy"], 0.05)}
         looks = [look for look in self.looks if look.active(q)]
@@ -85,24 +89,14 @@ class WordShapes:
         region = slice(y0, y1), slice(x0, x1)
         if not q["turn"] and all(look.plain for look in looks):
             a = self.plain(p, q, rot, cx, cy, x0, y0, x1 - x0, y1 - y0)
-            return region, self.soften(q, a, blur), q["color"] * q["light"]
-        ey, ex = torch.meshgrid(pixel_centers(y1 - y0, y0) - cy, pixel_centers(x1 - x0, x0) - cx, indexing="ij")
-        x, y, c = ex, ey, q["color"] * q["light"]
-        if rot:
-            g = math.radians(rot)
-            x, y = x * math.cos(g) + y * math.sin(g), y * math.cos(g) - x * math.sin(g)
-        if q["turn"]:
-            x, y = self.spin(x, y, q["turn"])
-            c = c * (0.40 + 0.60 * abs(math.cos(q["turn"][1])))
-        x = (x + q["skew"] * y) / q["sx"] + p["width"] / 2
-        y = y / q["sy"] + p["base"] - p["pivot"]
-        patch = Patch(x, y, ex, ey, rot, t, c)
+            return region, self.soften(q, a, blur), q["color"], q["light"]
+        patch = self.warp(p, q, t, rot, cx, cy, x0, y0, x1 - x0, y1 - y0)
         for look in looks:
-            look.bend(p, q, patch)
-        next((look.read for look in looks if look.read), read_ink)(p, q, patch)
+            look.run("bend", p, q, patch)
+        next((look for look in looks if "read" in look.stages), self.ink).run("read", p, q, patch)
         for look in looks:
-            look.tint(p, q, patch)
-        patch.a = self.soften(q, patch.a, blur)
+            look.run("tint", p, q, patch)
+        patch.ink = self.soften(q, patch.ink, blur)
         for look in looks:
-            look.finish(p, q, patch)
-        return region, patch.a, patch.c
+            look.run("finish", p, q, patch)
+        return region, patch.ink, patch.color, 1.0

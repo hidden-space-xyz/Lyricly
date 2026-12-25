@@ -38,21 +38,49 @@ static __device__ __forceinline__ float curve(float x) {
     return x <= 0.0031308f ? x * 12.92f : 1.055f * powf(x, 1 / 2.4f) - 0.055f;
 }
 
-static __device__ __forceinline__ unsigned char quantize(float x) { return (unsigned char)(saturate(x) * 255 + 0.5f); }
+static __device__ Color film(
+    Image image, Image halo, int halo_rows, int halo_columns, Image wide, int wide_rows, int wide_columns, Image grain, int rows, int columns, float exposure, int row, int column
+) {
+    int size = rows * columns, index = row * columns + column;
+    float x = (column + 0.5f) / DENSITY, y = (row + 0.5f) / DENSITY, u = (column + 0.5f) / columns, v = (row + 0.5f) / rows;
+    Color c = pixel(image, size, index) + sample_image(halo, halo_rows, halo_columns, u * halo_columns, v * halo_rows) + sample_image(wide, wide_rows, wide_columns, u * wide_columns, v * wide_rows);
+    float vignette = 1 - 0.40f * saturate(powf(square((x - CX) / (W * 0.66f)) + square((y - H * 0.50f) / (H * 0.84f)), 1.5f));
+    c = c * (vignette * exposure);
+    float gray = c.r * 0.2126f + c.g * 0.7152f + c.b * 0.0722f;
+    c = rgb(curve(fmaxf(mix(gray, c.r, 1.07f), 0.0f)), curve(fmaxf(mix(gray, c.g, 1.07f), 0.0f)), curve(fmaxf(mix(gray, c.b, 1.07f), 0.0f)));
+    float noise = grain[index] * (0.0042f * (1 - 0.6f * ((c.r + c.g + c.b) / 3)));
+    return c + rgb(noise, noise, noise);
+}
+
+static __device__ __forceinline__ unsigned char quantize(float x, float dither) { return (unsigned char)(saturate(x + (dither - 0.5f) / 255) * 255 + 0.5f); }
 
 extern "C" __global__ void develop(
     unsigned char* output, Image image, Image halo, int halo_rows, int halo_columns, Image wide, int wide_rows, int wide_columns, Image grain, Image dither, int rows, int columns, double exposure
 ) {
     PIXEL(rows, columns)
-    float x = (column + 0.5f) / DENSITY, y = (row + 0.5f) / DENSITY, u = (column + 0.5f) / columns, v = (row + 0.5f) / rows;
-    Color c = pixel(image, size, index) + sample_image(halo, halo_rows, halo_columns, u * halo_columns, v * halo_rows) + sample_image(wide, wide_rows, wide_columns, u * wide_columns, v * wide_rows);
-    float vignette = 1 - 0.40f * saturate(powf(square((x - CX) / (W * 0.66f)) + square((y - H * 0.50f) / (H * 0.84f)), 1.5f));
-    c = c * (vignette * (float)exposure);
-    float gray = c.r * 0.2126f + c.g * 0.7152f + c.b * 0.0722f;
-    c = rgb(curve(fmaxf(mix(gray, c.r, 1.07f), 0.0f)), curve(fmaxf(mix(gray, c.g, 1.07f), 0.0f)), curve(fmaxf(mix(gray, c.b, 1.07f), 0.0f)));
-    float noise = grain[index] * (0.0042f * (1 - 0.6f * ((c.r + c.g + c.b) / 3)));
-    Color fine = pixel(dither, size, index);
-    output[3 * index] = quantize(c.r + noise + (fine.r - 0.5f) / 255);
-    output[3 * index + 1] = quantize(c.g + noise + (fine.g - 0.5f) / 255);
-    output[3 * index + 2] = quantize(c.b + noise + (fine.b - 0.5f) / 255);
+    Color c = film(image, halo, halo_rows, halo_columns, wide, wide_rows, wide_columns, grain, rows, columns, exposure, row, column), fine = pixel(dither, size, index);
+    output[3 * index] = quantize(c.r, fine.r);
+    output[3 * index + 1] = quantize(c.g, fine.g);
+    output[3 * index + 2] = quantize(c.b, fine.b);
+}
+
+static __device__ __forceinline__ unsigned short quantize_deep(float level, float dither) { return (unsigned short)((int)(level + dither) << 6); }
+
+extern "C" __global__ void develop_deep(
+    unsigned short* output, Image image, Image halo, int halo_rows, int halo_columns, Image wide, int wide_rows, int wide_columns, Image grain, Image dither, int rows, int columns, double exposure
+) {
+    PIXEL(rows / 2, columns / 2)
+    float blue = 0, red = 0;
+    for (int k = 0; k < 4; k++) {
+        int j = 2 * row + (k >> 1), i = 2 * column + (k & 1), place = j * columns + i;
+        Color c = film(image, halo, halo_rows, halo_columns, wide, wide_rows, wide_columns, grain, rows, columns, exposure, j, i);
+        c = rgb(saturate(c.r), saturate(c.g), saturate(c.b));
+        float luma = c.r * 0.2126f + c.g * 0.7152f + c.b * 0.0722f;
+        output[place] = quantize_deep(64 + 876 * luma, dither[place]);
+        blue += (c.b - luma) / 1.8556f / 4;
+        red += (c.r - luma) / 1.5748f / 4;
+    }
+    int place = (rows + row) * columns + 2 * column;
+    output[place] = quantize_deep(512 + 896 * blue, dither[place]);
+    output[place + 1] = quantize_deep(512 + 896 * red, dither[place + 1]);
 }

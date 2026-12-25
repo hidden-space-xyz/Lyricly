@@ -7,7 +7,7 @@ import torch.nn.functional as F
 
 from ..easing import mix
 from ..geometry import CX, FOCAL, frame, W
-from .core import cells3d, color, DEVICE, gaussian_blur, noise3d, sample_noise, wrap3d
+from .core import cells3d, color, DEVICE, downsample, gaussian_blur, noise3d, sample_noise, upsample, wrap3d
 from .kernels import load
 
 CLOUD_BASE, CLOUD_TOP = 1500.0, 2900.0
@@ -53,7 +53,10 @@ class Sky:
         """Draw the twinkling stars."""
         canvas = torch.zeros(3, m.height, frame.width, device=DEVICE)
         self.scatter_stars.scatter(len(self.catalogue), canvas, self.catalogue, len(self.catalogue), m.height, frame.width, float(t), math.cos(m.angle), math.sin(m.angle))
-        return gaussian_blur(canvas, 0.72, 0.72) * 1.9 + gaussian_blur(canvas, 2.6, 2.6) * 1.1 + gaussian_blur((canvas - 0.5 * frame.density**2).clamp(min=0), 7.0, 7.0) * 1.4
+        factor = int(2 * frame.density)
+        halo = downsample((canvas - 0.5 * frame.density**2).clamp(min=0), factor)
+        halo = upsample(gaussian_blur(halo, 7.0, 7.0, density=frame.density / factor), m.height, frame.width)
+        return gaussian_blur(canvas, 0.72, 0.72) * 1.9 + gaussian_blur(canvas, 2.6, 2.6) * 1.1 + halo * 1.4
 
     def shooting_star(self, u, origin, target, tail, m):
         """Draw a meteor at the fraction ``u`` of its path, or return ``None`` when it is not visible."""

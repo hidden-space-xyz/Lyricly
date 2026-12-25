@@ -11,12 +11,13 @@ extern "C" __global__ void letter(
 }
 
 extern "C" __global__ void paint(
-    float* layers, Image opacity, Image color, int textured, int rows, int columns, int first_row, int first_column, int frame_rows, int frame_columns, double alpha, double mirror_alpha
+    float* layers, Image opacity, Image color, int textured, int rows, int columns, int first_row, int first_column, int frame_rows, int frame_columns,
+    double light, double alpha, double mirror_alpha
 ) {
     PIXEL(rows, columns)
     float a = saturate(opacity[index] * smoothstep(FLOOR - 2.0f, FLOOR - 14.0f, (row + first_row) / DENSITY));
     if (a == 0) return;
-    Color c = textured ? pixel(color, size, index) : load(color);
+    Color c = (textured ? pixel(color, size, index) : load(color)) * (float)light;
     int frame_size = frame_rows * frame_columns, place = (row + first_row) * frame_columns + column + first_column;
     for (int k = 0; k < 2; k++) {
         float* layer = layers + 4 * k * frame_size;

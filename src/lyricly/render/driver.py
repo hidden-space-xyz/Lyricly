@@ -55,12 +55,13 @@ def render_clip(project, start, stop, output, sound, preset=ffmpeg.DEFAULT_PRESE
     """Render ``[start, stop)`` seconds into one file, with or without the song."""
     fps = frame.fps
     first, last = round(start * fps), round(stop * fps)
+    deep = preset in ffmpeg.DEEP
     with torch.inference_mode():
         scene = build_scene(project)
         encoder = ffmpeg.open_encoder(output, project.audio if sound else None, first / fps, (last - first) / fps, preset)
         began = time.time()
         for n in range(first, last):
-            encoder.stdin.write(scene.frame(n / fps).cpu().numpy().data)
+            encoder.stdin.write(scene.frame(n / fps, deep).cpu().numpy().data)
             if (n - first) % 600 == 599:
                 print(f"{output.stem}: {n / fps:.1f}s, {(n - first + 1) / (time.time() - began):.1f} fps", flush=True)
         encoder.stdin.close()

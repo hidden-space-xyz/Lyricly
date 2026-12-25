@@ -53,6 +53,6 @@ class Scene:
                 img = img * (1 - 0.90 * blindness * (1 - F.pad(ink, (0, 0, 0, frame.height - len(ink)))))
         return img
 
-    def frame(self, t):
-        """Render the frame at ``t`` seconds as an 8-bit RGB tensor."""
-        return self.lens.develop(self.draw(t), self.level("fade", t) * 1.02)
+    def frame(self, t, deep=False):
+        """Render the frame at ``t`` seconds as an 8-bit RGB tensor or, when it is ``deep``, as 10-bit P010 video."""
+        return self.lens.develop(self.draw(t), self.level("fade", t) * 1.02, deep)

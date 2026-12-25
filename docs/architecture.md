@@ -54,8 +54,8 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | `scene.py` | `Scene`, the base of every background |
 | `lyrics.py` | Computes the state of each word at an instant and composes the layer of the words and the layer of their reflection |
 | `word_shapes.py` | Turns the state of a word into pixels |
-| `word_looks.py` | Deformations, textures and ways of breaking apart |
-| `lens.py` | Camera shake, heat haze, glow, tone mapping and grain |
+| `word_looks.py` | Deformations, textures and ways of breaking apart, drawn by `kernels/looks.cu` |
+| `lens.py` | Camera shake, heat haze, glow, tone mapping, grain and conversion to the format of the encoder |
 | `rhythm.py` | Drums and voice as curves |
 | `sky.py` | Stars, ray-marched clouds and meteors |
 | `core.py` | Camera, noise, blur and image sampling |
@@ -63,7 +63,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 
 Positions and lengths are measured in units of a 1920x1080 frame. `frame.density` in `geometry.py` says how many pixels each unit takes, and `pixel_centers`, `sample_image` and `gaussian_blur` in `core.py`, `DENSITY` in the kernels and `splat` in `common.cu` apply it, so new drawing code should go through them.
 
-Almost everything is drawn by CUDA kernels, grouped in `.cu` files by part of the picture; only the word looks still combine PyTorch operations. PyTorch compiles them with NVRTC when a scene is created, with the constants that Python passes as macros, so the CUDA toolkit is not needed. One kernel replaces hundreds of small PyTorch operations, whose launches cost more than their work.
+Almost everything is drawn by CUDA kernels, grouped in `.cu` files by part of the picture. PyTorch compiles them with NVRTC when a scene is created, with the constants that Python passes as macros, so the CUDA toolkit is not needed. One kernel replaces hundreds of small PyTorch operations, whose launches cost more than their work.
 
 A frame depends only on its time, except for the film grain. That is what allows `driver.py` to render segments in separate processes and join them without visible seams.
 
@@ -136,7 +136,7 @@ class Scene(scene.Scene):
        q["rot"] += 4 * math.sin(now.since * 3) * smoothstep(0.0, 0.5, now.since)
    ```
 
-2. If moving, turning, scaling, blurring or fading the word is not enough, write a `Look` in `render/word_looks.py`, with a `key` that the effect sets in the state, and give it its place in `LOOKS`. The effects, the entrances and the exits can share it.
+2. If moving, turning, scaling, blurring or fading the word is not enough, write a `Look` in `render/word_looks.py`, with a `key` that the effect sets in the state and the `stages` in which it acts, and give it its place in `LOOKS`. Each stage is a kernel called `<key>_<stage>` in `render/kernels/looks.cu`: `bend` moves the points where the word is read, `read` reads its ink, `tint` changes the ink or the colour, and `finish` acts after the blur. The effects, the entrances and the exits can share it.
 3. Describe it in [script-format.md](script-format.md).
 
 Entrances and exits are added in the same way, in `animation/entrances.py` and `animation/exits.py`; both return the opacity of the word. To make `lyricly script` choose them, add them to `STYLES` in `autoscript.py`.

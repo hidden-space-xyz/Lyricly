@@ -106,11 +106,13 @@ The picture is drawn at the chosen resolution, not enlarged, and the composition
 
 The three presets encode with NVENC and are set to a similar quality:
 
-| Preset | Codec | Quality | When to use it |
-| --- | --- | --- | --- |
-| `h264` (default) | H.264 | `cq 21` | Uploading and sharing: it plays almost everywhere |
-| `h265` | H.265 (HEVC) | `cq 21` | Devices that play H.265 but not AV1 |
-| `av1` | AV1 | `cq 26` | The smallest file |
+| Preset | Codec | Colour | Quality | When to use it |
+| --- | --- | --- | --- | --- |
+| `h264` (default) | H.264 | 8 bits | `cq 21` | Uploading and sharing: it plays almost everywhere |
+| `h265` | H.265 (HEVC) | 10 bits | `cq 21` | Devices that play H.265 but not AV1 |
+| `av1` | AV1 | 10 bits | `cq 26` | The smallest file |
+
+With 10 bits the gradients of the dark sky are smoother.
 
 All of them need NVENC, which every GeForce RTX 40 or later includes.
 

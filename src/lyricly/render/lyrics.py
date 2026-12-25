@@ -12,6 +12,7 @@ from ..easing import mix, smoothstep
 from ..errors import LyriclyError
 from ..geometry import frame
 from .core import color, DEVICE, read_png
+from .word_looks import measure
 from .word_shapes import NEUTRAL, WordShapes
 
 
@@ -38,6 +39,7 @@ class Lyrics:
                 p["height"], p["width"] = (z / frame.density for z in size)
                 p.update(cx=q["cx"], y=q["y"], base=q["base"] * q["scale"], x_height=q["x_height"], unit=q["x_height"] / 46, pivot=0.62 * q["x_height"], tilt=q["tilt"], line=q["line"])
                 p["seed"] = (p["start"] * 7.31) % 1
+                p["measures"] = measure(p)
             v["half_end"] = max(p["end"] for p in v["words"] if p["half"] == 0)
             v["rows"] = {r: min(p["start"] for p in v["words"] if p["line"] == r) for r in {p["line"] for p in v["words"]}}
         for v, w in zip(self.verses, self.verses[1:]):
