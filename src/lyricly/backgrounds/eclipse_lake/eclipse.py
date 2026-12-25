@@ -26,14 +26,14 @@ class Eclipse:
         self.petals, self.arches = (torch.tensor(rows, device=DEVICE, dtype=torch.float32) for rows in (petals, arches))
         self.kernel, = load("corona", "corona")
 
-    def corona(self, t, x, h, p):
+    def corona(self, t, x, h, p, colors):
         """Return the light of the corona, the mask of the moon and the distance to the centre in disc radii."""
         rows, columns = x.shape
         light = torch.empty(3, rows, columns, device=DEVICE)
         moon, rho = (torch.empty(rows, columns, device=DEVICE) for _ in range(2))
-        levels = (float(p[key]) for key in ("fire", "heat", "fury", "hit", "wind", "flow", "light"))
+        levels = (float(p[key]) for key in ("fire", "hit", "wind", "flow", "light"))
         self.kernel(
-            rows, columns, light, moon, rho, x, h[:, 0].contiguous(), self.n1, self.n2, self.n3, self.petals, len(self.petals), self.arches, len(self.arches),
+            rows, columns, light, moon, rho, x, h[:, 0].contiguous(), self.n1, self.n2, self.n3, self.petals, len(self.petals), self.arches, len(self.arches), colors,
             rows, columns, float(t), DISC_RADIUS * p["zoom"], *levels,
         )
         return light, moon, rho

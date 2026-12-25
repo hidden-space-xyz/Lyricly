@@ -52,7 +52,7 @@ wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
 | --- | --- | --- |
 | `swell` | Height of the waves | 0.07 to 1.3 |
 | `fire` | Flames, sparks and camera tremor | 0 to 1.28 |
-| `heat` | Colour, from blue through violet to red | 0 to 1 |
+| `heat` | Colour: blue at 0, white at 0.4, orange at 0.8 and red at 1 | 0 to 1 |
 | `silt` | Mud stirred up in the water | 0 to 1 |
 | `clouds` | Cloud cover | 0.34 to 0.55 |
 | `wind` | Clouds, reeds and dust | 0.6 to 3.7 |

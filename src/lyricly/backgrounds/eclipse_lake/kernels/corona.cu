@@ -1,8 +1,3 @@
-static __device__ Color warm(Color cold, Color mauve, Color hot, Color furious, float heat, float fury) {
-    Color c = heat < 0.40f ? mix(cold, mauve, smoothstep(0.0f, 0.40f, heat)) : mix(mauve, hot, smoothstep(0.40f, 0.78f, heat));
-    return mix(c, furious, fury);
-}
-
 static __device__ float prominences(Image noise, Image arches, int count, float t, float rho, float angle, float fire, float hit, float flow) {
     if (rho <= 0.998f || rho >= 1.6f) return 0;
     float rough = sample_noise(noise, angle * 5 + 0.012f * t, rho * 3.2f - flow * 0.10f), total = 0, peak = 0;
@@ -25,11 +20,11 @@ static __device__ float prominences(Image noise, Image arches, int count, float 
 }
 
 extern "C" __global__ void corona(
-    float* output, float* moon, float* rho_output, Image xs, Image hs, Image n1, Image n2, Image n3, Image petals, int petal_count, Image arches, int arch_count,
-    int rows, int columns, double time, double radius, double fire_level, double heat_level, double fury_level, double hit_level, double wind_level, double flow_level, double light_level
+    float* output, float* moon, float* rho_output, Image xs, Image hs, Image n1, Image n2, Image n3, Image petals, int petal_count, Image arches, int arch_count, Image palette,
+    int rows, int columns, double time, double radius, double fire_level, double hit_level, double wind_level, double flow_level, double light_level
 ) {
     PIXEL(rows, columns)
-    float t = time, fire = fire_level, heat = heat_level, fury = fury_level, hit = hit_level, wind = wind_level, flow = flow_level, light = light_level;
+    float t = time, fire = fire_level, hit = hit_level, wind = wind_level, flow = flow_level, light = light_level;
     float x = xs[index], h = hs[row], f1 = fminf(fire, 1.0f);
     float rho = sqrtf(x * x + h * h) / (float)radius / (1 + 0.010f * hit), angle = atan2f(h, x) / 3.14159265358979f;
     float e = fmaxf(rho - 1, 0.0f), limb = smoothstep(0.9985f, 1.0012f, rho), body = 0;
@@ -60,12 +55,10 @@ extern "C" __global__ void corona(
         }
         body *= limb;
     }
-    Color bright = warm(rgb(0.80f, 0.93f, 1.06f), rgb(1.05f, 0.80f, 0.98f), rgb(1.35f, 0.80f, 0.36f), rgb(1.45f, 0.62f, 0.22f), heat, fury);
-    Color deep = warm(rgb(0.50f, 0.78f, 1.10f), rgb(0.98f, 0.46f, 0.92f), rgb(1.25f, 0.24f, 0.035f), rgb(1.20f, 0.085f, 0.020f), heat, fury);
+    Color bright = load(palette + 12), deep = load(palette + 15), flame = load(palette + 18);
     Color image = mix(deep, bright, powf(body / (body + 0.55f), 1.35f)) * body;
     float rim = expf(-square((rho - 1.0022f) / 0.0016f));
-    if (rim > 0) image = image + rgb(1.5f, 0.26f, 0.24f) * (rim * (0.55f + 0.45f * tanhf(1.8f * sample_noise(n1, angle * 1.7f, 0.4f + 0.004f * t))) * (0.75f + 1.6f * f1));
-    Color flame = mix(rgb(1.6f, 0.30f, 0.30f), rgb(2.2f, 0.62f, 0.12f), smoothstep(0.4f, 0.8f, heat));
+    if (rim > 0) image = image + flame * (0.80f * rim * (0.55f + 0.45f * tanhf(1.8f * sample_noise(n1, angle * 1.7f, 0.4f + 0.004f * t))) * (0.75f + 1.6f * f1));
     image = image + flame * (prominences(n3, arches, arch_count, t, rho, angle, fminf(fire, 1.3f), hit, flow) * (0.45f + f1));
     store(output, size, index, image * light);
     moon[index] = smoothstep(1.0006f, 0.9985f, rho);

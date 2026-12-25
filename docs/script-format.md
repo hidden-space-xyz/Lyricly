@@ -11,7 +11,7 @@ Two files decide how the lyrics are shown: `input/script.txt` describes the vers
 
 ## Sections
 
-A line in brackets sets the intensity from there on: `[SOFT]`, `[NORMAL]`, `[INTENSE]` or `[VERY INTENSE]`. It drives the weather, the fire, the water and the colour of the scene.
+A line in brackets sets the intensity from there on: `[SOFT]`, `[NORMAL]`, `[INTENSE]` or `[VERY INTENSE]`. It drives the weather, the fire, the water and the colour of the scene: blue when it is soft, white when it is normal, orange when it is intense and red when it is very intense.
 
 ## Rows
 

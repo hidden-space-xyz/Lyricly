@@ -76,6 +76,7 @@ Each folder of `backgrounds/` is a background, and its name is the value of `bac
 | `__init__.py` | What the rest of the program needs to know: `AREA` and `Timeline` |
 | `composition.py` | Height of the water and size of the disc |
 | `timeline.py` | Curves, events and camera tilt |
+| `palette.py` | Colours of each intensity |
 | `scene.py` | Composes each frame, with the reeds and the sparks |
 | `eclipse.py` | Corona, flames and prominences |
 | `water.py` | A spectral ocean surface that reflects everything above |

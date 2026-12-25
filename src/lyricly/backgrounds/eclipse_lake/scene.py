@@ -7,23 +7,19 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from ...easing import mix, smoothstep
+from ...easing import smoothstep
 from ...geometry import CX, FOCAL, frame, H, TICKS
 from ...render import scene
-from ...render.core import Camera, color, DEVICE, direction, downsample, gaussian_blur, pixel_centers, read_png, smoothstep_t, upsample
+from ...render.core import Camera, DEVICE, direction, downsample, gaussian_blur, pixel_centers, read_png, smoothstep_t, upsample
 from ...render.sky import Sky
 from .composition import WATERLINE
 from .eclipse import Eclipse
 from .kernels import load
+from .palette import COLORS, palette
 from .shore import build_shore, lightning_bolt
 from .water import Water
 
 REEDS = files(__package__) / "assets" / "reeds"
-
-
-def three_way(a, b, c, u):
-    """Blend three values along ``u``, with the middle one around 0.4."""
-    return mix(a, b, smoothstep(0.0, 0.40, u)) if u < 0.40 else mix(b, c, smoothstep(0.40, 0.78, u))
 
 
 class Scene(scene.Scene):
@@ -75,36 +71,21 @@ class Scene(scene.Scene):
         self.spark_seeds = torch.rand(6, 420, generator=g).to(DEVICE)
         self.mote_seeds = torch.rand(6, 70, generator=g).to(DEVICE)
 
-    def palette(self, p):
-        """Colours of the light, the zenith, the horizon and the shaded clouds for the current heat."""
-        c, f = p["heat"], p["fury"]
-
-        def blend(cold, mauve, hot, furious, fury):
-            return mix(three_way(*map(np.array, (cold, mauve, hot)), c), np.array(furious), fury)
-
-        colors = np.stack((
-            blend((0.80, 0.93, 1.06), (1.04, 0.74, 0.96), (1.26, 0.52, 0.15), (1.28, 0.27, 0.075), 0.85 * f),
-            blend((0.0019, 0.0046, 0.0105), (0.0050, 0.0032, 0.0105), (0.0062, 0.0026, 0.0028), (0.0052, 0.0011, 0.0014), f),
-            blend((0.0125, 0.0270, 0.0370), (0.0390, 0.0170, 0.0400), (0.0700, 0.0185, 0.0062), (0.0720, 0.0085, 0.0040), f),
-            blend((0.0080, 0.0150, 0.0230), (0.0170, 0.0100, 0.0220), (0.0220, 0.0075, 0.0050), (0.0180, 0.0032, 0.0032), f),
-        ))
-        return torch.from_numpy(colors.astype(np.float32)).to(DEVICE)[..., None, None]
-
     def render_air(self, t, n, camera, p):
         """Draw everything above the horizon."""
         height = camera.height
         x, h = camera.x[:height], camera.h[:height]
-        palette = self.palette(p)
-        p["tone"], horizon = palette[0], palette[2]
+        colors = torch.from_numpy(palette(p["heat"])).to(DEVICE)[..., None, None]
+        p.update(zip(COLORS, colors))
         stars = self.sky.stars(t, camera)
-        corona, moon, rho = self.eclipse.corona(t, x, h, p)
+        corona, moon, rho = self.eclipse.corona(t, x, h, p, colors)
         clouds = self.sky.clouds(n, lambda m: self.level("clouds", m / TICKS), self.drift, self.angles, camera)
         trails = [
             self.sky.shooting_star((t - t0) / duration, direction(x0, h0, self.timeline.tilt_at(t0)), direction(x1, h1, self.timeline.tilt_at(t0 + duration)), tail, camera)
             for t0, x0, h0, x1, h1, duration, tail in self.timeline.shooting_stars
         ]
         trails = [trail for trail in trails if trail is not None]
-        bolt, flash = palette, 0.0
+        bolt, flash = colors, 0.0
         for t0, drawing in self.bolts:
             u = t - t0
             if 0 <= u < 0.75 and camera.angle == 0:
@@ -113,17 +94,17 @@ class Scene(scene.Scene):
                 bolt, flash = bolt + light if flash else light, flash + e
         img = torch.empty(3, height, frame.width, device=DEVICE)
         self.air(
-            height, frame.width, img, stars, corona, moon, rho, clouds, x, h[:, 0].contiguous(), palette, self.layers, self.layers.shape[1],
-            sum(trails) if trails else palette, len(trails), bolt, flash, self.n1, self.n3, height, frame.width, float(t), float(p["heat"]), float(p["light"]), float(p["swell"]),
+            height, frame.width, img, stars, corona, moon, rho, clouds, x, h[:, 0].contiguous(), colors, self.layers, self.layers.shape[1],
+            sum(trails) if trails else colors, len(trails), bolt, flash, self.n1, self.n3, height, frame.width, float(t), float(p["heat"]), float(p["light"]), float(p["swell"]),
         )
-        return img, horizon, moon
+        return img, p["horizon"], moon
 
     def sparks(self, t, p):
         """Embers that rise from the disc."""
         canvas = torch.zeros(1, self.rows, frame.width, device=DEVICE)
         self.scatter_sparks.scatter(420, canvas, self.spark_seeds, 420, self.rows, frame.width, float(t), float(p["fire"]), float(p["wind"]))
         soft = gaussian_blur(canvas, 0.8, 0.8) + 0.5 * gaussian_blur(canvas, 2.4, 2.4)
-        return soft * color(2.0, 0.62, 0.13)
+        return soft * (p["flame"] * 0.92)
 
     def motes(self, t, p):
         """Specks of light floating near the camera."""
