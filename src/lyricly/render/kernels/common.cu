@@ -62,3 +62,44 @@ static __device__ __forceinline__ void store(float* image, int size, int index, 
     int row = blockIdx.y * blockDim.y + threadIdx.y, column = blockIdx.x * blockDim.x + threadIdx.x; \
     if (row >= rows || column >= columns) return; \
     int size = rows * columns, index = row * columns + column;
+
+static __device__ __forceinline__ Color pixel(Image image, int size, int index) { return {image[index], image[size + index], image[2 * size + index]}; }
+
+static __device__ __forceinline__ float sample_plane(Image image, int height, int width, float x, float y) {
+    x = clamp(x - 0.5f, 0.0f, width - 1.0f);
+    y = clamp(y - 0.5f, 0.0f, height - 1.0f);
+    int i = (int)x, j = (int)y;
+    return bilinear(image + j * width + i, width, i + 1 < width, j + 1 < height, x - i, y - j);
+}
+
+static __device__ __forceinline__ float sample_ink(Image image, int height, int width, float x, float y) {
+    x -= 0.5f;
+    y -= 0.5f;
+    if (!(x > -1 && y > -1 && x < width && y < height)) return 0;
+    int i = (int)floorf(x), j = (int)floorf(y);
+    float a = x - i, b = y - j, total = 0;
+    for (int k = 0; k < 4; k++) {
+        int u = i + (k & 1), v = j + (k >> 1);
+        if (u >= 0 && v >= 0 && u < width && v < height) total += image[v * width + u] * (k & 1 ? a : 1 - a) * (k >> 1 ? b : 1 - b);
+    }
+    return total;
+}
+
+#define POINT(count) \
+    int index = blockIdx.x * blockDim.x + threadIdx.x; \
+    if (index >= count) return;
+
+static __device__ __forceinline__ void splat(float* canvas, int rows, int columns, float x, float y, const float* weight, int channels) {
+    x = x * DENSITY - 0.5f;
+    y = y * DENSITY - 0.5f;
+    if (!(x > -2 && y > -2 && x < columns + 1 && y < rows + 1)) return;
+    int i = (int)floorf(x), j = (int)floorf(y);
+    float a = x - i, b = y - j;
+    for (int k = 0; k < 4; k++) {
+        int u = i + (k & 1), v = j + (k >> 1);
+        if (u < 0 || v < 0 || u >= columns || v >= rows) continue;
+        float share = (k & 1 ? a : 1 - a) * (k >> 1 ? b : 1 - b) * DENSITY * DENSITY;
+        for (int c = 0; c < channels; c++)
+            if (weight[c] != 0) atomicAdd(canvas + (c * rows + v) * columns + u, weight[c] * share);
+    }
+}

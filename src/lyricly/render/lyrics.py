@@ -343,19 +343,9 @@ class Lyrics:
         elif e == "bars":
             q["bars"] = ease_out((after + 0.10) / 0.38)
 
-    def paint(self, layer, area, a, c):
-        """Composite a word over a layer."""
-        col, alpha = layer
-        region = col[(slice(None),) + area]
-        region.mul_(1 - a).add_(c * a)
-        z = alpha[area]
-        z.copy_(1 - (1 - z) * (1 - a))
-
     def draw(self, t, heat):
-        """Return the layers with the words and with their reflection."""
-        size = frame.waterline, frame.width
-        above, below = ((torch.zeros(3, *size, device=DEVICE), torch.zeros(size, device=DEVICE)) for _ in range(2))
-        tones = self.tones(heat)
+        """Return the colour and the opacity of the words and of their reflection, or ``None`` when there are none."""
+        layers, tones = None, self.tones(heat)
         for v in self.verses:
             if not v["start"] - 0.4 < t < v["leave"] + v["exit_duration"]:
                 continue
@@ -386,13 +376,11 @@ class Lyrics:
                     q["alpha"] *= 1 - 0.94 * vanish
                 if q["alpha"] < 0.004:
                     continue
-                for ex, ey, ea in q["echoes"]:
-                    r = self.shapes.trace(p, {**q, "dx": q["dx"] + ex, "dy": q["dy"] + ey, "blur": q["blur"] + 1.2}, t)
-                    if r:
-                        self.paint(above, r[0], r[1] * q["alpha"] * ea, r[2])
-                        self.paint(below, r[0], r[1] * q["alpha"] * ea, r[2])
-                r = self.shapes.trace(p, q, t)
-                if r:
-                    self.paint(above, r[0], r[1] * q["alpha"], r[2])
-                    self.paint(below, r[0], r[1] * min(1.0, q["alpha"] * q["mirror_alpha"]), r[2])
-        return above, below
+                drawings = [(self.shapes.trace(p, {**q, "dx": q["dx"] + ex, "dy": q["dy"] + ey, "blur": q["blur"] + 1.2}, t), q["alpha"] * ea, q["alpha"] * ea) for ex, ey, ea in q["echoes"]]
+                drawings.append((self.shapes.trace(p, q, t), q["alpha"], min(1.0, q["alpha"] * q["mirror_alpha"])))
+                for drawing, alpha, mirror_alpha in drawings:
+                    if drawing:
+                        if layers is None:
+                            layers = torch.zeros(2, 4, frame.waterline, frame.width, device=DEVICE)
+                        self.shapes.paint(layers, drawing, alpha, mirror_alpha)
+        return layers

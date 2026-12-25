@@ -1,6 +1,7 @@
-"""CUDA kernels that draw the heaviest parts of the picture, compiled when a scene is created.
+"""CUDA kernels that draw the picture, compiled when a scene is created.
 
-Each ``.cu`` file is compiled after ``common.cu``, with the constants that Python gives it as macros.
+Each ``.cu`` file is compiled after ``common.cu``, with the geometry of the frame and the constants that Python
+gives it as macros.
 """
 
 import os
@@ -8,28 +9,41 @@ from importlib.resources import files
 
 import torch
 
+from ...geometry import CX, DISC_RADIUS, FOCAL, frame, H, W, WATERLINE
+
 SOURCES = files(__package__)
 BLOCK = 16
 os.environ.setdefault("CUDA_HOME", str(SOURCES))
 
 
 def _literal(value):
-    if isinstance(value, float):
-        return f"{value!r}f"
-    return str(value)
+    return f"{value!r}f" if isinstance(value, float) else str(value)
 
 
 class Kernel:
-    """A function of a ``.cu`` file that runs once per pixel."""
+    """A compiled function that runs once per pixel or once per point; its tensors must be contiguous."""
 
-    def __init__(self, file, name, tables=None, **constants):
-        code = [f"#define {key} {_literal(value)}\n" for key, value in constants.items()]
-        for key, values in (tables or {}).items():
-            code.append(f"static const __device__ float {key}[] = {{{', '.join(_literal(float(v)) for v in values)}}};\n")
-        code += [(SOURCES / source).read_text(encoding="utf-8") for source in ("common.cu", f"{file}.cu")]
-        self.launch = torch.cuda._compile_kernel("".join(code), name, nvcc_options=["-fmad=false"])
+    def __init__(self, launch):
+        self.launch = launch
 
     def __call__(self, rows, columns, *arguments):
-        """Run the kernel for an image of the given size; its tensors must be contiguous."""
-        grid = -(-columns // BLOCK), -(-rows // BLOCK), 1
-        self.launch(grid=grid, block=(BLOCK, BLOCK, 1), args=list(arguments))
+        """Run for every pixel of an image."""
+        self.launch(grid=(-(-columns // BLOCK), -(-rows // BLOCK), 1), block=(BLOCK, BLOCK, 1), args=list(arguments))
+
+    def scatter(self, count, *arguments):
+        """Run for every point of a list."""
+        self.launch(grid=(-(-count // BLOCK**2), 1, 1), block=(BLOCK**2, 1, 1), args=list(arguments))
+
+
+def load(file, *names, tables=None, **constants):
+    """Compile a ``.cu`` file and return the kernels with the given names."""
+    from torch.cuda._utils import _cuda_load_module, _nvrtc_compile
+
+    constants = dict(W=W, H=H, CX=CX, FOCAL=FOCAL, WATERLINE=WATERLINE, DISC_RADIUS=DISC_RADIUS, DENSITY=float(frame.density)) | constants
+    code = [f"#define {key} {_literal(value)}\n" for key, value in constants.items()]
+    for key, values in (tables or {}).items():
+        code.append(f"static const __device__ float {key}[] = {{{', '.join(_literal(float(v)) for v in values)}}};\n")
+    code += [(SOURCES / source).read_text(encoding="utf-8") for source in ("common.cu", f"{file}.cu")]
+    binary, _ = _nvrtc_compile("".join(code), names[0], nvcc_options=["-fmad=false"])
+    module = _cuda_load_module(binary, list(names))
+    return [Kernel(module[name]) for name in names]

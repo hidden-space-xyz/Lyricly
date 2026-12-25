@@ -5,14 +5,19 @@ import math
 import torch
 import torch.nn.functional as F
 
-from ..geometry import frame, WATERLINE
-from .core import color, DEVICE, gaussian_blur, mix, pixel_centers, sample_image, sample_noise, smoothstep, smoothstep_t, splat
+from ..geometry import frame
+from .core import color, DEVICE, gaussian_blur, mix, pixel_centers, sample_image, sample_noise, smoothstep, smoothstep_t
+from .kernels import load
 
 LENS = 1300.0
 NEUTRAL = dict(
     dx=0.0, dy=0.0, sx=1.0, sy=1.0, rot=0.0, skew=0.0, blur=0.0, blur_x=0.0, alpha=1.0, mirror_alpha=1.0, light=1.0, write=9.0,
     drip=0.0, cut=0.0, shards=0.0, burn=0.0, stain=0.0, ripple=0.0, wave=0.0, shine=None, hollow=0.0, dust=0.0, threads=0.0, hide=0.0,
     claw=0.0, wound=0.0, turn=None, freeze=0.0, strike=0.0, open=0.0, smear=0.0, ember=0.0, crack=0.0, bars=0.0,
+)
+
+SPECIAL = (
+    "turn", "ripple", "wave", "drip", "cut", "open", "crack", "claw", "smear", "threads", "hide", "bars", "burn", "hollow", "freeze", "ember", "strike", "shards", "dust", "stain",
 )
 
 
@@ -24,6 +29,7 @@ class WordShapes:
 
     def __init__(self, fine_noise, soft_noise):
         self.n3, self.n1 = fine_noise, soft_noise
+        self.letter, self.paint_kernel, self.scatter_dust = load("words", "letter", "paint", "dust")
         self.ember_glow = color(2.6, 0.80, 0.16)
         self.frost = color(0.86, 1.10, 1.30)
         self.strike_ink = color(1.25, 0.34, 0.10)
@@ -124,7 +130,8 @@ class WordShapes:
         gy = (py - p["base"] + p["pivot"]) * q["sy"] + e * (k**1.5 * (-70 * r2 - 18) + k * 44 * t2)
         cr, sr = math.cos(math.radians(rot)), math.sin(math.radians(rot))
         gx, gy = gx * cr - gy * sr, gx * sr + gy * cr
-        splat(canvas, gx - x[0, 0] + 0.5 / frame.density, gy - y[0, 0] + 0.5 / frame.density, (1 - k) ** 1.4 * min(weight, 2.6) * (0.55 + 0.9 * r2))
+        points = torch.stack((gx - x[0, 0] + 0.5 / frame.density, gy - y[0, 0] + 0.5 / frame.density, (1 - k) ** 1.4 * min(weight, 2.6) * (0.55 + 0.9 * r2)))
+        self.scatter_dust.scatter(len(px), canvas, points, len(px), *canvas.shape)
         return gaussian_blur(canvas[None], 0.55, 0.55)[0].clamp(max=1)
 
     def bounds(self, p, q, blur, rot):
@@ -286,6 +293,28 @@ class WordShapes:
             c = c * (1 + 2.6 * torch.exp(-((band * width / (0.62 * x_height)) ** 2)) + 0.35 * smoothstep_t(0.0, -0.5, band) * smoothstep(1.4, 1.0, q["shine"]))
         return a, c
 
+    def plain(self, p, q, rot, cx, cy, x0, y0, columns, rows):
+        """Draw a word that only moves, turns, stretches or is being written."""
+        g = math.radians(rot)
+        tip = -0.35 * p["x_height"] + (p["width"] + 0.9 * p["x_height"]) * q["write"] if q["write"] < 1.12 else 1e5
+        a = torch.empty(rows, columns, device=DEVICE)
+        self.letter(
+            rows, columns, a, p["img"], *p["img"].shape[1:], rows, columns, y0, x0, float(cx), float(cy), math.cos(g), math.sin(g),
+            float(q["skew"]), float(q["sx"]), float(q["sy"]), p["width"] / 2, float(p["base"] - p["pivot"]), float(tip),
+        )
+        return a
+
+    def soften(self, q, a, blur):
+        """Blur a word that is out of focus or moving fast."""
+        if blur > 0.3 or q["blur_x"] > 0.5:
+            return gaussian_blur(a[None], max(math.hypot(blur, q["blur_x"]), 0.2), max(blur, 0.2))[0] * (1 + 0.03 * blur + 0.012 * q["blur_x"])
+        return a
+
+    def paint(self, layers, drawing, alpha, mirror_alpha):
+        """Composite a word over the layer of the words and over the layer of their reflection."""
+        (rows, columns), a, c = drawing
+        self.paint_kernel(*a.shape, layers, a.contiguous(), c.contiguous(), int(c.shape[-1] > 1), *a.shape, rows.start, columns.start, *layers.shape[2:], float(alpha), float(mirror_alpha))
+
     def trace(self, p, q, t):
         """Return the region, the opacity and the colour of a word, or ``None`` when it is off screen."""
         blur, rot = q["blur"] * (0.6 + 0.4 * p["unit"]), q["rot"] + p["tilt"]
@@ -295,7 +324,10 @@ class WordShapes:
         cx, cy, x0, x1, y0, y1 = self.bounds(p, q, blur, rot)
         if x1 - x0 < 2 or y1 - y0 < 2:
             return None
-        rows = torch.arange(y0, y1, device=DEVICE, dtype=torch.float32)[:, None] / frame.density
+        region = slice(y0, y1), slice(x0, x1)
+        if not any(q[key] for key in SPECIAL) and q["shine"] is None:
+            a = self.plain(p, q, rot, cx, cy, x0, y0, x1 - x0, y1 - y0)
+            return region, self.soften(q, a, blur), q["color"] * q["light"]
         ey, ex = torch.meshgrid(pixel_centers(y1 - y0, y0) - cy, pixel_centers(x1 - x0, x0) - cx, indexing="ij")
         x, y, c = ex, ey, q["color"] * q["light"]
         if rot:
@@ -316,12 +348,10 @@ class WordShapes:
         if q["dust"]:
             f = q["dust"] * 1.62 - 0.06
             a = torch.maximum(a * smoothstep_t(f - 0.012, f + 0.012, self.order(p, x, y)), self.fly(p, q, ex, ey, rot))
-        if blur > 0.3 or q["blur_x"] > 0.5:
-            a = gaussian_blur(a[None], max(math.hypot(blur, q["blur_x"]), 0.2), max(blur, 0.2))[0] * (1 + 0.03 * blur + 0.012 * q["blur_x"])
+        a = self.soften(q, a, blur)
         if q["stain"]:
             u = q["stain"]
             n = sample_noise(self.n3, x / 300 + p["seed"], y / 300)
             halo = gaussian_blur(a[None], 13 * p["unit"], 13 * p["unit"])[0] * (1 + 0.45 * n)
             a = torch.maximum(a, 0.80 * smoothstep_t(0.60 - 0.46 * u, 0.74 - 0.46 * u, halo) * u)
-        a = a * smoothstep_t(WATERLINE - 2.0, WATERLINE - 14.0, rows)
-        return (slice(y0, y1), slice(x0, x1)), a.clamp(0, 1), c
+        return region, a, c

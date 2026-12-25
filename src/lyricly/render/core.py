@@ -6,6 +6,7 @@ the centre, and ``h``, the height above the waterline, as seen by a level camera
 """
 
 import math
+from functools import lru_cache
 
 import numpy as np
 import torch
@@ -13,6 +14,7 @@ import torch.nn.functional as F
 from PIL import Image
 
 from ..geometry import CX, FOCAL, frame, WATERLINE
+from .kernels import load
 
 DEVICE = "cuda"
 
@@ -51,8 +53,9 @@ def pixel_centers(count, first=0):
     return (torch.arange(first, first + count, device=DEVICE, dtype=torch.float32) + 0.5) / frame.density
 
 
+@lru_cache(maxsize=None)
 def color(*c):
-    """Build an RGB constant that broadcasts over an image."""
+    """Build an RGB constant that broadcasts over an image; it is shared, so it must not be modified."""
     return torch.tensor(c, device=DEVICE, dtype=torch.float32).view(-1, 1, 1)
 
 
@@ -78,14 +81,6 @@ class Camera:
         a = self.a[: self.height] / FOCAL
         b = self.b[: self.height].expand_as(a)
         return torch.stack((a, torch.sin(b), torch.cos(b)), -1) / torch.sqrt(1 + a**2)[..., None]
-
-    def to_screen(self, x, h):
-        """Project sky coordinates onto the frame."""
-        if self.angle == 0:
-            return CX + x, WATERLINE - h
-        b = torch.atan(h / FOCAL)
-        lens = (b - self.angle).clamp(-1.4, 1.4)
-        return CX + x * torch.cos(b) / torch.cos(lens), WATERLINE - FOCAL * torch.tan(lens)
 
 
 def direction(x, h, angle):
@@ -136,15 +131,21 @@ def kernel(sigma):
     return _kernels[key]
 
 
+@lru_cache(maxsize=None)
+def blur_kernel():
+    return load("blur", "blur")[0]
+
+
 def gaussian_blur(img, sx, sy, density=None):
     """Blur an image with separate horizontal and vertical deviations; ``density=1`` measures them in pixels."""
-    c = img.shape[0]
     density = density or frame.density
-    kx, ky = kernel(sx * density), kernel(sy * density)
-    x = img[None]
-    x = F.conv2d(F.pad(x, (len(kx) // 2,) * 2 + (0, 0), mode="replicate"), kx.view(1, 1, 1, -1).expand(c, 1, 1, -1), groups=c)
-    x = F.conv2d(F.pad(x, (0, 0) + (len(ky) // 2,) * 2, mode="replicate"), ky.view(1, 1, -1, 1).expand(c, 1, -1, 1), groups=c)
-    return x[0]
+    channels, rows, columns = img.shape
+    across, down = kernel(sx * density), kernel(sy * density)
+    half, output = torch.empty_like(img, memory_format=torch.contiguous_format), torch.empty_like(img, memory_format=torch.contiguous_format)
+    blur = blur_kernel()
+    blur(rows, columns, half, img.contiguous(), across, len(across) // 2, 0, channels, rows, columns)
+    blur(rows, columns, output, half, down, len(down) // 2, 1, channels, rows, columns)
+    return output
 
 
 def downsample(img, f):
@@ -159,19 +160,6 @@ def read_png(path):
     """Read a grayscale PNG into a tensor."""
     with Image.open(path) as image:
         return torch.from_numpy(np.array(image.convert("L"))).to(DEVICE)
-
-
-def splat(canvas, px, py, weight):
-    """Add weighted points to a canvas with bilinear coverage, keeping their light at any resolution."""
-    px, py, weight = px * frame.density, py * frame.density, weight * frame.density**2
-    height, width = canvas.shape[-2:]
-    x0, y0 = torch.floor(px - 0.5), torch.floor(py - 0.5)
-    fx, fy = px - 0.5 - x0, py - 0.5 - y0
-    x, y = torch.stack((x0, x0 + 1, x0, x0 + 1)), torch.stack((y0, y0, y0 + 1, y0 + 1))
-    w = torch.stack(((1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy))
-    w = w * ((x >= 0) & (x < width) & (y >= 0) & (y < height))
-    index = y.clamp(0, height - 1).long() * width + x.clamp(0, width - 1).long()
-    canvas.view(-1, height * width).index_add_(1, index.view(-1), (weight.reshape(-1, 1, len(px)) * w).flatten(1))
 
 
 def noise3d(seed, n=128, exponent=2.6, cut=2.5):

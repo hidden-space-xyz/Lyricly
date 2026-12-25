@@ -4,7 +4,7 @@ import torch
 
 from ..geometry import DISC_RADIUS
 from .core import DEVICE
-from .kernels import Kernel
+from .kernels import load
 
 
 class Eclipse:
@@ -24,7 +24,7 @@ class Eclipse:
             for a, half_width, height, phase, pace, threshold in r.tolist()
         ]
         self.petals, self.arches = (torch.tensor(rows, device=DEVICE, dtype=torch.float32) for rows in (petals, arches))
-        self.kernel = Kernel("corona", "corona")
+        self.kernel, = load("corona", "corona")
 
     def corona(self, t, x, h, p):
         """Return the light of the corona, the mask of the moon and the distance to the centre in disc radii."""

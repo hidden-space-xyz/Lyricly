@@ -5,9 +5,9 @@ import math
 import torch
 import torch.nn.functional as F
 
-from ..geometry import CX, FOCAL, frame, W, WATERLINE
-from .core import cells3d, color, DEVICE, gaussian_blur, mix, noise3d, sample_noise, splat, wrap3d
-from .kernels import Kernel
+from ..geometry import CX, FOCAL, frame, W
+from .core import cells3d, color, DEVICE, gaussian_blur, mix, noise3d, sample_noise, wrap3d
+from .kernels import load
 
 CLOUD_BASE, CLOUD_TOP = 1500.0, 2900.0
 GRID_STEP = 3
@@ -28,7 +28,6 @@ class Sky:
         self.prepare_stars()
         self.prepare_clouds()
         self.cloud_keys = {}
-        self.projected = (None,)
 
     def prepare_stars(self):
         g = torch.Generator().manual_seed(2024)
@@ -43,31 +42,16 @@ class Sky:
             groups.append(torch.cat((v, (smallest * u ** (-exponent)).clamp(max=cap)[:, None]), 1)[kept])
         merged = torch.cat(groups)
         n = len(merged)
-        self.star_directions, self.flow = merged[:, :3], merged[:, 3]
         kind = torch.rand(n, 1, generator=g)
         cold, warm = torch.tensor([[0.84, 0.91, 1.0]]), torch.tensor([[1.0, 0.93, 0.84]])
-        self.tint = (cold + (warm - cold) * kind**1.8).to(DEVICE)
-        self.twinkle = torch.rand(n, 4, generator=g).to(DEVICE)
-
-    def project(self, m):
-        """Place the stars on the frame, reusing the result while the camera is still."""
-        if self.projected[0] != m.angle:
-            c, s = math.cos(m.angle), math.sin(m.angle)
-            vx, vy, vz = self.star_directions.unbind(1)
-            vh, vf = vy * c - vz * s, vz * c + vy * s
-            ok = (vf > 0.12) & (vy > -0.02)
-            vf = vf.clamp(min=0.12)
-            self.projected = (m.angle, vx / vf * FOCAL + CX, WATERLINE - vh / vf * FOCAL, ok)
-        return self.projected[1:]
+        tint = (cold + (warm - cold) * kind**1.8).to(DEVICE)
+        self.catalogue = torch.cat((merged, tint, torch.rand(n, 4, generator=g).to(DEVICE)), 1)
+        self.scatter_stars, = load("particles", "stars")
 
     def stars(self, t, m):
         """Draw the twinkling stars."""
-        px, py, ok = self.project(m)
-        q0, q1, q2, q3 = self.twinkle.unbind(1)
-        low = (1.25 - self.star_directions[:, 1] * 1.6).clamp(0.45, 1.2)
-        beat = 1 + low * (0.38 * torch.sin(t * (3 + 5 * q0) + q1 * 6.28) + 0.24 * torch.sin(t * (9 + 7 * q2) + q3 * 6.28))
         canvas = torch.zeros(3, m.height, frame.width, device=DEVICE)
-        splat(canvas, px, py, self.flow * beat.clamp(min=0.05) * ok * self.tint.T)
+        self.scatter_stars.scatter(len(self.catalogue), canvas, self.catalogue, len(self.catalogue), m.height, frame.width, float(t), math.cos(m.angle), math.sin(m.angle))
         return gaussian_blur(canvas, 0.72, 0.72) * 1.9 + gaussian_blur(canvas, 2.6, 2.6) * 1.1 + gaussian_blur((canvas - 0.5 * frame.density**2).clamp(min=0), 7.0, 7.0) * 1.4
 
     def shooting_star(self, u, origin, target, tail, m):
@@ -101,8 +85,8 @@ class Sky:
         self.cloud_shape = wrap3d(cloud_shape)
         d = 0.55 * cells3d(4, 6, 96) + 0.30 * cells3d(5, 13, 96) + 0.15 * cells3d(6, 25, 96)
         self.cloud_detail = wrap3d((d - d.min()) / (d.max() - d.min()))
-        self.march_kernel = Kernel(
-            "clouds", "march", CX=CX, FOCAL=FOCAL, GRID_STEP=GRID_STEP, CLOUD_BASE=CLOUD_BASE, CLOUD_TOP=CLOUD_TOP,
+        self.march_kernel, = load(
+            "clouds", "march", GRID_STEP=GRID_STEP, CLOUD_BASE=CLOUD_BASE, CLOUD_TOP=CLOUD_TOP,
             SHAPE_SIZE=self.cloud_shape.shape[-1] - 1, DETAIL_SIZE=self.cloud_detail.shape[-1] - 1,
         )
 

@@ -1,7 +1,10 @@
 """Command line interface."""
 
 import argparse
+import hashlib
+import json
 import sys
+from importlib.resources import files
 from pathlib import Path
 
 from . import __version__
@@ -43,13 +46,30 @@ def write_script(project, force=False):
     print(f"script in {project.script}")
 
 
+def words_signature(verses):
+    """Summarize everything that decides the shape and the place of the words."""
+    package = files("lyricly")
+    sources = [package / "geometry.py", *(package / "text").iterdir(), *(package / "assets" / "fonts").iterdir()]
+    content = [[v["section"], v["fonts"], [[p["text"], p["kind"], p["half"], p["line"]] for p in v["words"]]] for v in verses]
+    digest = hashlib.sha256(json.dumps(content).encode())
+    for source in sorted((source for source in sources if source.is_file()), key=lambda source: source.name):
+        digest.update(source.read_bytes())
+    return digest.hexdigest()
+
+
 def draw_words(project):
+    """Draw the words and lay them out, unless the last ones are still valid."""
     from .script import load_verses
     from .text.layout import lay_out
     from .text.masks import draw_masks
 
     verses = load_verses(project)
+    signature, record = words_signature(verses), project.words / "signature.txt"
+    if record.exists() and record.read_text(encoding="utf-8") == signature:
+        return
+    record.unlink(missing_ok=True)
     layout = lay_out(project, verses, draw_masks(project, verses))
+    record.write_text(signature, encoding="utf-8")
     print(f"{sum(map(len, layout))} words drawn")
 
 

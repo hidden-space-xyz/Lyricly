@@ -5,9 +5,9 @@ import math
 import torch
 import torch.nn.functional as F
 
-from ..geometry import CX, FOCAL, frame, WATERLINE
+from ..geometry import FOCAL, frame
 from .core import DEVICE, downsample, gaussian_blur, smoothstep
-from .kernels import Kernel
+from .kernels import load
 
 EYE_HEIGHT = 1.75
 N = 512
@@ -25,8 +25,8 @@ class Water:
         self.n1, self.n3 = n1, n3
         g = torch.Generator().manual_seed(4)
         wind = (math.cos(-0.62), math.sin(-0.62))
-        self.cascades = []
-        sum_calm = sum_storm = height_storm = 0.0
+        cascades = []
+        sum_calm = sum_storm = 0.0
         for c, side in enumerate(TILE_SIZES):
             kx = 2 * math.pi * torch.fft.rfftfreq(N, 1.0 / N) / side
             kz = 2 * math.pi * torch.fft.fftfreq(N, 1.0 / N) / side
@@ -43,44 +43,35 @@ class Water:
             storm = spectrum(2.30, 4.35, 0.10, 0.030)
             sum_calm += float((calm * k**2).sum())
             sum_storm += float((storm * k**2).sum())
-            height_storm += float(storm.sum())
             phase = torch.randn(N, N // 2 + 1, 2, generator=g)
             sigma = side / N * 0.62
             filters = torch.stack([torch.exp(-0.5 * (k * sigma * 2**l) ** 2) for l in range(MIP_LEVELS)])
-            self.cascades.append(
-                dict(
-                    side=side, kx=kxx.to(DEVICE), kz=kzz.to(DEVICE), k2=(k**2).to(DEVICE), w=torch.sqrt(9.81 * k + 7.3e-5 * k**3).to(DEVICE),
-                    random=torch.view_as_complex(phase).to(DEVICE), calm=calm.to(DEVICE), storm=storm.to(DEVICE), filters=filters.to(DEVICE),
-                )
-            )
-        for o in self.cascades:
-            o["calm"] /= sum_calm
-            o["storm"] /= sum_storm
-            o["damped"] = o["k2"] * o["filters"] ** 2
-            o["curved"] = o["k2"] ** 2 * o["filters"][1] ** 2
-        self.height_storm = math.sqrt(height_storm / sum_storm)
+            cascades.append((kxx, kzz, k**2, torch.sqrt(9.81 * k + 7.3e-5 * k**3), phase, calm, storm, filters))
+        kx, kz, k2, w, phases, calm, storm, filters = (torch.stack(values) for values in zip(*cascades))
+        calm, storm = calm / sum_calm, storm / sum_storm
+        self.waves = [values.contiguous().to(DEVICE) for values in (kx, kz, k2, w, phases, calm, storm, filters)]
+        self.measures = []
+        for power in (calm.double(), storm.double()):
+            slopes = power * k2
+            removed = slopes.sum((1, 2))[:, None] - (slopes[:, None] * filters**2).sum((2, 3))
+            curved = (slopes * k2 * filters[:, 1] ** 2).sum((1, 2))
+            self.measures.append((removed.float().to(DEVICE), float(power.sum()), float(curved[:2].sum())))
         tables = dict(TILE=TILE_SIZES, COSINE=[math.cos(a) for a in TILE_ROTATIONS], SINE=[math.sin(a) for a in TILE_ROTATIONS])
-        constants = dict(CX=CX, FOCAL=FOCAL, WATERLINE=WATERLINE, EYE_HEIGHT=EYE_HEIGHT, WAVES=N, MIP_LEVELS=MIP_LEVELS, SQUASH=SQUASH)
-        self.find_surface, self.refine_surface, self.shade = (Kernel("water", name, tables, **constants) for name in ("find_surface", "refine_surface", "shade"))
+        self.spectrum, self.find_surface, self.refine_surface, self.shade = load(
+            "water", "spectrum", "find_surface", "refine_surface", "shade", tables=tables, EYE_HEIGHT=EYE_HEIGHT, WAVES=N, MIP_LEVELS=MIP_LEVELS, SQUASH=SQUASH
+        )
 
     def simulate(self, t, calm, storm):
         """Evolve the wave fields to time ``t``."""
-        self.fields, removed, heights, curvatures = [], [], [], []
-        for o in self.cascades:
-            amp2 = calm**2 * o["calm"] + storm**2 * o["storm"]
-            f = torch.sqrt(amp2) * o["random"] * torch.polar(torch.ones_like(o["w"]), -o["w"] * t)
-            f = f[None] * o["filters"]
-            i = 1j
-            spectra = torch.stack((f, i * o["kx"] * f, i * o["kz"] * f, o["k2"] * f))
-            field = torch.fft.irfft2(spectra, s=(N, N), norm="forward")
-            removed.append((amp2 * o["k2"]).sum() - (amp2 * o["damped"]).sum((1, 2)))
-            self.fields.append(F.pad(field, (0, 1, 0, 1), mode="circular"))
-            heights.append(amp2.sum())
-            curvatures.append((amp2 * o["curved"]).sum())
-        self.removed = torch.stack(removed)
-        measures = torch.stack(heights + curvatures[:2]).tolist()
-        self.rms_height = math.sqrt(sum(measures[:3]))
-        self.rms_curvature = math.sqrt(sum(measures[3:]) + 1e-9)
+        rows, columns = N, N // 2 + 1
+        spectra = torch.empty(3, 4, MIP_LEVELS, rows, columns, dtype=torch.complex64, device=DEVICE)
+        self.spectrum(rows, columns, spectra, *self.waves, rows, columns, float(t), float(calm), float(storm))
+        fields = torch.fft.irfft2(spectra, s=(N, N), norm="forward")
+        self.fields = F.pad(fields.flatten(0, 1), (0, 1, 0, 1), mode="circular").unflatten(0, (3, 4)).unbind()
+        (removed_calm, height_calm, curved_calm), (removed_storm, height_storm, curved_storm) = self.measures
+        self.removed = calm**2 * removed_calm + storm**2 * removed_storm
+        self.rms_height = math.sqrt(calm**2 * height_calm + storm**2 * height_storm)
+        self.rms_curvature = math.sqrt(calm**2 * curved_calm + storm**2 * curved_storm + 1e-9)
 
     def surface(self, x, y):
         """Find the distance at which each pixel meets the waves."""

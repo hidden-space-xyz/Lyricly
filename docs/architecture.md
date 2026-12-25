@@ -33,7 +33,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 
 ## Text
 
-`masks.py` draws each word at a large size. `layout.py` tries row groupings, gaps and sizes for every verse and keeps the one that best fills the visible half of the disc, using the outline of the ink so that rows interlock without touching.
+`masks.py` draws each word at a large size. `layout.py` tries row groupings, gaps and sizes for every verse and keeps the one that best fills the visible half of the disc, using the outline of the ink so that rows interlock without touching. Both steps are skipped while the words, their styles, the fonts and this code stay the same.
 
 ## Render
 
@@ -45,9 +45,9 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 4. `water.py`: a spectral ocean surface that reflects everything above.
 5. `scene.py`: reeds, sparks, camera shake, glow, tone mapping and grain.
 
-Positions and lengths are measured in units of a 1920x1080 frame. `frame.density` in `geometry.py` says how many pixels each unit takes, and `pixel_centers`, `sample_image`, `gaussian_blur` and `splat` in `core.py` apply it, so new drawing code should go through them.
+Positions and lengths are measured in units of a 1920x1080 frame. `frame.density` in `geometry.py` says how many pixels each unit takes, and `pixel_centers`, `sample_image` and `gaussian_blur` in `core.py`, `DENSITY` in the kernels and `splat` in `common.cu` apply it, so new drawing code should go through them.
 
-The clouds, the corona and the water are CUDA kernels in `render/kernels/`, one per `.cu` file. PyTorch compiles them with NVRTC when a scene is created, with the constants that Python passes as macros, so the CUDA toolkit is not needed. One kernel replaces hundreds of small PyTorch operations, whose launches cost more than their work.
+Almost everything is drawn by CUDA kernels in `render/kernels/`, grouped in `.cu` files by part of the picture; only the word effects that bend or change the ink still combine PyTorch operations. PyTorch compiles them with NVRTC when a scene is created, with the constants that Python passes as macros, so the CUDA toolkit is not needed. One kernel replaces hundreds of small PyTorch operations, whose launches cost more than their work.
 
 A frame depends only on its time, except for the film grain. That is what allows `driver.py` to render segments in separate processes and join them without visible seams.
 

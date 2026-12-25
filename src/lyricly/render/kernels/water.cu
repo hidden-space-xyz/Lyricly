@@ -147,3 +147,26 @@ extern "C" __global__ void shade(
     float veil = (1 - expf(-powf(z / mix(420.0f, 170.0f, storm), 1.3f))) * mix(0.42f, 0.80f, storm);
     store(output, size, index, water * (1 - veil) + horizon * ((0.65f + 0.35f * light) * veil));
 }
+
+extern "C" __global__ void spectrum(float* output, Image kxs, Image kzs, Image squares, Image frequencies, Image randoms, Image calms, Image storms, Image filters, int rows, int columns, double time, double calm, double storm) {
+    PIXEL(rows, columns)
+    const int channel = MIP_LEVELS * size;
+    for (int c = 0; c < 3; c++) {
+        int k = c * size + index;
+        float amplitude = sqrtf((float)(calm * calm) * calms[k] + (float)(storm * storm) * storms[k]), phase = -frequencies[k] * (float)time;
+        float cosine = cosf(phase), sine = sinf(phase), a = randoms[2 * k] * amplitude, b = randoms[2 * k + 1] * amplitude;
+        float real = a * cosine - b * sine, imaginary = a * sine + b * cosine;
+        for (int l = 0; l < MIP_LEVELS; l++) {
+            float filter = filters[(c * MIP_LEVELS + l) * size + index], re = real * filter, im = imaginary * filter;
+            float* out = output + 2 * ((size_t)(4 * c * channel) + l * size + index);
+            out[0] = re;
+            out[1] = im;
+            out[2 * channel] = -kxs[k] * im;
+            out[2 * channel + 1] = kxs[k] * re;
+            out[4 * channel] = -kzs[k] * im;
+            out[4 * channel + 1] = kzs[k] * re;
+            out[6 * channel] = squares[k] * re;
+            out[6 * channel + 1] = squares[k] * im;
+        }
+    }
+}
