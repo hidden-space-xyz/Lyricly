@@ -9,7 +9,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
                                                    │
                                    text (masks, layout)
                                                    │
-                       timeline ──────────▶ render ──▶ video
+              timeline, animation ─────────▶ render ──▶ video
 ```
 
 | Module | Responsibility |
@@ -18,12 +18,15 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | `project.py` | Paths and settings of a song folder |
 | `script.py` | Reads the lyrics with their word tags and the script, and merges them with the timing |
 | `autoscript.py` | Writes a first script |
-| `timeline.py` | Curves and events along the song |
+| `timeline.py` | Sections of the song and base of the curves and events of each background |
 | `ffmpeg.py` | Audio conversion, encoding and joining |
-| `geometry.py` | Composition, resolution and frame rate |
+| `geometry.py` | Units, resolution and frame rate |
+| `easing.py` | Easing curves |
 | `analysis/` | Stems, transcription, alignment and musical features |
 | `text/` | Typefaces, word masks and layout |
-| `render/` | The picture |
+| `animation/` | Entrances, effects and exits of the words |
+| `render/` | What all the backgrounds share to draw the picture |
+| `backgrounds/` | The backgrounds, one per folder |
 
 ## Analysis
 
@@ -35,27 +38,104 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 
 ## Text
 
-`masks.py` draws each word at a large size. `layout.py` tries row groupings, gaps and sizes for every verse and keeps the one that best fills the visible half of the disc, using the outline of the ink so that rows interlock without touching. Both steps are skipped while the words, their styles, the fonts and this code stay the same.
+`masks.py` draws each word at a large size. `layout.py` tries row groupings, gaps and sizes for every verse and keeps the one that best fills the area that the background leaves for the words, using the outline of the ink so that rows interlock without touching. Both steps are skipped while the words, their styles, the fonts, the area and this code stay the same.
+
+## Animation
+
+`animation/` says what each word does over time, without drawing anything. `entrances.py`, `effects.py` and `exits.py` have one function per name of the script or the lyrics, which changes the state of the word: its position, its size, its blur, how burnt it is. The names that the script accepts come from there.
 
 ## Render
 
-`scene.py` composes each frame in linear light:
+`render/` has what all the backgrounds share:
 
-1. `sky.py`: stars, ray-marched clouds and meteors.
-2. `eclipse.py`: corona, flames and prominences.
-3. `lyrics.py` computes the state of each word from its entrance, its effect and its exit, and `word_shapes.py` turns that state into pixels.
-4. `water.py`: a spectral ocean surface that reflects everything above.
-5. `scene.py`: reeds, sparks, camera shake, glow, tone mapping and grain.
+| Module | Responsibility |
+| --- | --- |
+| `driver.py` | Stills, previews and whole songs, split between processes |
+| `scene.py` | `Scene`, the base of every background |
+| `lyrics.py` | Computes the state of each word at an instant and composes the layer of the words and the layer of their reflection |
+| `word_shapes.py` | Turns the state of a word into pixels |
+| `word_looks.py` | Deformations, textures and ways of breaking apart |
+| `lens.py` | Camera shake, heat haze, glow, tone mapping and grain |
+| `rhythm.py` | Drums and voice as curves |
+| `sky.py` | Stars, ray-marched clouds and meteors |
+| `core.py` | Camera, noise, blur and image sampling |
+| `kernels/` | Shared CUDA kernels |
 
 Positions and lengths are measured in units of a 1920x1080 frame. `frame.density` in `geometry.py` says how many pixels each unit takes, and `pixel_centers`, `sample_image` and `gaussian_blur` in `core.py`, `DENSITY` in the kernels and `splat` in `common.cu` apply it, so new drawing code should go through them.
 
-Almost everything is drawn by CUDA kernels in `render/kernels/`, grouped in `.cu` files by part of the picture; only the word effects that bend or change the ink still combine PyTorch operations. PyTorch compiles them with NVRTC when a scene is created, with the constants that Python passes as macros, so the CUDA toolkit is not needed. One kernel replaces hundreds of small PyTorch operations, whose launches cost more than their work.
+Almost everything is drawn by CUDA kernels, grouped in `.cu` files by part of the picture; only the word looks still combine PyTorch operations. PyTorch compiles them with NVRTC when a scene is created, with the constants that Python passes as macros, so the CUDA toolkit is not needed. One kernel replaces hundreds of small PyTorch operations, whose launches cost more than their work.
 
 A frame depends only on its time, except for the film grain. That is what allows `driver.py` to render segments in separate processes and join them without visible seams.
 
+## Backgrounds
+
+Each folder of `backgrounds/` is a background, and its name is the value of `background` in `song.toml`. The one that exists, `eclipse_lake`, is organised like this:
+
+| File | Contents |
+| --- | --- |
+| `__init__.py` | What the rest of the program needs to know: `AREA` and `Timeline` |
+| `composition.py` | Height of the water and size of the disc |
+| `timeline.py` | Curves, events and camera tilt |
+| `scene.py` | Composes each frame, with the reeds and the sparks |
+| `eclipse.py` | Corona, flames and prominences |
+| `water.py` | A spectral ocean surface that reflects everything above |
+| `shore.py` | Hills, forest and lightning |
+| `kernels/`, `assets/` | CUDA kernels and images that only this background uses |
+
+### Adding a background
+
+Create a folder in `backgrounds/`; nothing else has to be registered.
+
+1. In `__init__.py`, define `AREA`, the shape that the words fill, and `Timeline`, a subclass of the one in `timeline.py`. Its `MOODS` are the curves that follow the intensity of the song, its `EVENTS` are the one-off events, and `place_events` gives them their automatic moments. This file must not import PyTorch.
+2. In `scene.py`, define `Scene`, a subclass of the one in `render/scene.py`, with a `draw` method that returns the picture in linear light.
+3. If it has its own kernels, put them in a `kernels` folder with a `load` like the one of the lake.
+4. Describe its curves and events in [configuration.md](configuration.md).
+
+This is a complete background, with the words over a glow that follows the song:
+
+```python
+from ... import timeline
+from ...text.area import HalfDisc
+
+AREA = HalfDisc(floor=900, radius=700.0)
+
+
+class Timeline(timeline.Timeline):
+    MOODS = {"glow": (0.2, {"SOFT": (0.3, 0.4), "NORMAL": (0.5, 0.5), "INTENSE": (0.8, 0.9), "VERY INTENSE": (1.0, 1.0)})}
+```
+
+```python
+import torch
+
+from ...geometry import frame
+from ...render import scene
+from ...render.core import DEVICE
+
+
+class Scene(scene.Scene):
+    def draw(self, t):
+        img = torch.full((3, frame.height, frame.width), 0.05 * self.level("glow", t), device=DEVICE)
+        words, ink = self.lyrics.draw(t, heat=0.0), None
+        if words is not None:
+            ink, rows = words[0, 3], words.shape[2]
+            img[:, :rows] = img[:, :rows] * (1 - ink) + words[0, :3]
+        return self.lens.shake(self.black_out(img, t, ink), t, tremor=0.0, haze=0.0, rise=0.0)
+```
+
+`Scene` offers the words in `self.lyrics`, the drums and the voice in `self.rhythm`, noise textures in `self.n1`, `self.n2` and `self.n3`, and the curves through `self.level`. `self.lyrics.find` returns the words with an effect, for the backgrounds that react to them: the lake makes rings where a `drop` falls. If the words need a shape other than half a disc, add it to `text/area.py`.
+
 ## Adding a word effect
 
-1. Add its name to `EFFECTS` in `script.py`.
-2. Handle it in `Lyrics.effect` in `render/lyrics.py`, changing the state of the word over time.
-3. If it needs a new kind of drawing, add a value to `NEUTRAL` in `render/word_shapes.py` and use it in `deform`, `sample` or `shade`.
-4. Describe it in [script-format.md](script-format.md).
+1. Write a function in `animation/effects.py` with `@EFFECTS.add()`. Its name is the tag, and it changes the state `q` of the word `p` according to the clock `now`:
+
+   ```python
+   @EFFECTS.add()
+   def sway(p, q, now):
+       """Sway from side to side."""
+       q["rot"] += 4 * math.sin(now.since * 3) * smoothstep(0.0, 0.5, now.since)
+   ```
+
+2. If moving, turning, scaling, blurring or fading the word is not enough, write a `Look` in `render/word_looks.py`, with a `key` that the effect sets in the state, and give it its place in `LOOKS`. The effects, the entrances and the exits can share it.
+3. Describe it in [script-format.md](script-format.md).
+
+Entrances and exits are added in the same way, in `animation/entrances.py` and `animation/exits.py`; both return the opacity of the word. To make `lyricly script` choose them, add them to `STYLES` in `autoscript.py`.

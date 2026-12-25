@@ -34,4 +34,4 @@ version = { attr = "lyricly.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-lyricly = ["assets/fonts/*", "assets/reeds/*", "render/kernels/*.cu"]
+lyricly = ["assets/fonts/*", "render/kernels/*.cu", "backgrounds/*/kernels/*.cu", "backgrounds/*/assets/**/*"]

@@ -46,12 +46,12 @@ def write_script(project, force=False):
     print(f"script in {project.script}")
 
 
-def words_signature(verses):
+def words_signature(verses, area):
     """Summarize everything that decides the shape and the place of the words."""
     package = files("lyricly")
     sources = [package / "geometry.py", *(package / "text").iterdir(), *(package / "assets" / "fonts").iterdir()]
     content = [[v["section"], v["fonts"], [[p["text"], p["kind"], p["half"], p["line"]] for p in v["words"]]] for v in verses]
-    digest = hashlib.sha256(json.dumps(content).encode())
+    digest = hashlib.sha256(json.dumps([repr(area), content]).encode())
     for source in sorted((source for source in sources if source.is_file()), key=lambda source: source.name):
         digest.update(source.read_bytes())
     return digest.hexdigest()
@@ -64,7 +64,7 @@ def draw_words(project):
     from .text.masks import draw_masks
 
     verses = load_verses(project)
-    signature, record = words_signature(verses), project.words / "signature.txt"
+    signature, record = words_signature(verses, project.background.AREA), project.words / "signature.txt"
     if record.exists() and record.read_text(encoding="utf-8") == signature:
         return
     record.unlink(missing_ok=True)

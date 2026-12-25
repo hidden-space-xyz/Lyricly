@@ -1,4 +1,4 @@
-"""Fit the rows of each verse inside the visible half of the disc, as large as they can be."""
+"""Fit the rows of each verse inside the area that the background leaves them, as large as they can be."""
 
 import math
 import os
@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from ..errors import LyriclyError
-from ..geometry import CX, DISC_RADIUS, WATERLINE
+from ..geometry import CX
 from ..project import write_json
 from .masks import X_HEIGHT
 
@@ -17,6 +17,7 @@ STEP = 5
 HALF_HEIGHT = 700
 CLEARANCE = 27
 MARGIN = 40
+SPARE = 25
 WORD_GAP = 0.56
 MIN_X_HEIGHT = 44
 MAX_X_HEIGHT = 168
@@ -62,46 +63,43 @@ class Line:
             y = np.maximum(y, np.maximum(np.roll(y, 1), np.roll(y, -1)))
         return y
 
-    def fits(self, scale, y, dx=0.0):
-        """Tell whether the row stays inside the disc and above the water."""
-        x = self.x * scale + dx
-        top, bottom = WATERLINE - y + self.ascent * scale, WATERLINE - y - self.descent * scale
-        limit = (DISC_RADIUS - MARGIN) ** 2
-        return bool((x**2 + top**2 < limit).all() and (bottom > 0).all())
+    def fits(self, area, scale, y):
+        """Tell whether the row stays inside the area and above its floor."""
+        top, bottom = area.floor - y + self.ascent * scale, area.floor - y - self.descent * scale
+        return bool(area.contains(self.x * scale, top, MARGIN).all() and (bottom > 0).all())
 
 
-GRID = np.arange(-600, 601, STEP, dtype=float)
-
-
-def stack_lines(lines, strength, x_height, gap):
-    """Pile the rows up from the water, each as large as the disc allows; ``None`` if they do not fit."""
+def stack_lines(area, lines, strength, x_height, gap):
+    """Pile the rows up from the floor, each as large as the area allows; ``None`` if they do not fit."""
+    reach = STEP * math.ceil((area.half_width + SPARE) / STEP)
+    grid = np.arange(-reach, reach + 1, STEP, dtype=float)
     placed, ceiling = [], None
     for r in reversed(lines):
 
         def place(scale):
             if ceiling is None:
-                return WATERLINE - CLEARANCE - max(r.descent.max() * scale, 0.10 * x_height * scale)
-            y = float((ceiling - r.profile("descent", scale, GRID, 3)).min()) - gap
+                return area.floor - CLEARANCE - max(r.descent.max() * scale, 0.10 * x_height * scale)
+            y = float((ceiling - r.profile("descent", scale, grid, 3)).min()) - gap
             return min(y, placed[-1][1] - x_height * (1.62 * placed[-1][0] + 0.16 * scale))
 
         a, b = 0.12, min(strength * r.weight, MAX_X_HEIGHT / x_height)
-        if r.fits(b, place(b)):
+        if r.fits(area, b, place(b)):
             a = b
         else:
             for _ in range(11):
                 m = (a + b) / 2
-                a, b = (m, b) if r.fits(m, place(m)) else (a, m)
+                a, b = (m, b) if r.fits(area, m, place(m)) else (a, m)
         y = place(a)
-        if not r.fits(a, y):
+        if not r.fits(area, a, y):
             return None
         placed.append((a, y))
-        raised = y - r.profile("ascent", a, GRID, 3)
+        raised = y - r.profile("ascent", a, grid, 3)
         ceiling = raised if ceiling is None else np.minimum(ceiling, raised)
     return placed[::-1]
 
 
-def compose(words, x_height):
-    """Try row groupings, gaps and sizes, and keep the arrangement that fills the disc best."""
+def compose(area, words, x_height):
+    """Try row groupings, gaps and sizes, and keep the arrangement that fills the area best."""
     last = words[-1]["line"]
     break_at = next((p["line"] for p in words if p["half"] == 1), 0)
     options = [{}, {k: k - 1 for k in range(break_at + 1, last + 1)}, {1: 0} if break_at > 1 else {}]
@@ -113,15 +111,15 @@ def compose(words, x_height):
         lines = [Line([dict(p) for p in g], x_height) for g in groups.values()]
         for gap in (8, 16, 28, 42):
             for strength in np.linspace(0.30, 1.05, 26):
-                placed = stack_lines(lines, strength, x_height, gap)
+                placed = stack_lines(area, lines, strength, x_height, gap)
                 if placed is None:
                     continue
                 scale = np.array([e for e, _ in placed])
-                area = sum(e * e * r.width for e, r in zip(scale, lines)) * x_height
-                peak = WATERLINE - placed[0][1] + (lines[0].ascent * scale[0]).max()
+                filled = sum(e * e * r.width for e, r in zip(scale, lines)) * x_height
+                peak = area.floor - placed[0][1] + (lines[0].ascent * scale[0]).max()
                 gaps = np.diff([y for _, y in placed]) / (x_height * (scale[1:] + 0.35 * scale[:-1]))
-                score = math.log(area) + 0.55 * np.log(scale).mean() - 0.7 * np.log(scale).std() - 0.55 * (gaps.std() if len(gaps) else 0.0)
-                score -= 3.0 * max(0.0, 0.84 - peak / DISC_RADIUS) + 14.0 * np.clip(MIN_X_HEIGHT / x_height - scale, 0, None).sum()
+                score = math.log(filled) + 0.55 * np.log(scale).mean() - 0.7 * np.log(scale).std() - 0.55 * (gaps.std() if len(gaps) else 0.0)
+                score -= 3.0 * max(0.0, 0.84 - peak / area.height) + 14.0 * np.clip(MIN_X_HEIGHT / x_height - scale, 0, None).sum()
                 if score > best[0]:
                     best = (score, lines, placed)
     if best[1] is None:
@@ -131,10 +129,10 @@ def compose(words, x_height):
 
 def solve(task):
     """Lay out one verse and return the position, the size and the row of each word."""
-    words, section, folder = task
+    area, words, section, folder = task
     for p in words:
         p["img"] = read_gray(Path(folder) / p["file"])
-    lines, placed = compose(words, X_HEIGHT)
+    lines, placed = compose(area, words, X_HEIGHT)
     tilt = TILTS[section]
     result = []
     for n, (line, (scale, y)) in enumerate(zip(lines, placed)):
@@ -156,8 +154,9 @@ def solve(task):
 
 
 def lay_out(project, verses, masks):
-    """Fit every verse in the disc and write the position of its words to ``layout.json``."""
-    tasks = [([dict(p, **q) for p, q in zip(v["words"], row)], v["section"], str(project.words)) for v, row in zip(verses, masks)]
+    """Fit every verse in its place and write the position of its words to ``layout.json``."""
+    area = project.background.AREA
+    tasks = [(area, [dict(p, **q) for p, q in zip(v["words"], row)], v["section"], str(project.words)) for v, row in zip(verses, masks)]
     with ProcessPoolExecutor(max(1, min(8, (os.cpu_count() or 2) // 2))) as pool:
         layout = list(pool.map(solve, tasks))
     write_json(project.words / "layout.json", layout)

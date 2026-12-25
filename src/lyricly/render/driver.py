@@ -10,11 +10,10 @@ import soundfile as sf
 import torch
 
 from .. import ffmpeg
+from ..backgrounds import load_scene
 from ..errors import LyriclyError
 from ..geometry import frame
 from ..script import load_verses
-from ..timeline import Timeline
-from .scene import Scene
 
 SEGMENT_SECONDS = 55
 SEED = 7
@@ -34,8 +33,8 @@ def build_scene(project):
     verses = load_verses(project)
     with np.load(project.require(project.features, "analyze")) as features:
         notes = features["notes"].tolist()
-    timeline = Timeline(verses, song_duration(project), notes, project.curves, project.events)
-    return Scene(project, verses, timeline)
+    timeline = project.background.Timeline(verses, song_duration(project), notes, project.curves, project.events)
+    return load_scene(project.background)(project, verses, timeline)
 
 
 def render_stills(project, times, folder):
@@ -45,7 +44,7 @@ def render_stills(project, times, folder):
     with torch.inference_mode():
         scene = build_scene(project)
         for t in times:
-            scene.sky.cloud_keys = {}
+            scene.reset()
             path = folder / f"{t:07.2f}.png"
             ffmpeg.save_png(scene.frame(t).cpu().numpy().tobytes(), frame.width, frame.height, path)
             paths.append(path)

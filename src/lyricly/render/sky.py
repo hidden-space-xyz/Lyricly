@@ -5,8 +5,9 @@ import math
 import torch
 import torch.nn.functional as F
 
+from ..easing import mix
 from ..geometry import CX, FOCAL, frame, W
-from .core import cells3d, color, DEVICE, gaussian_blur, mix, noise3d, sample_noise, wrap3d
+from .core import cells3d, color, DEVICE, gaussian_blur, noise3d, sample_noise, wrap3d
 from .kernels import load
 
 CLOUD_BASE, CLOUD_TOP = 1500.0, 2900.0
@@ -23,13 +24,13 @@ def normalize(v):
 class Sky:
     """A fixed dome of stars behind clouds that drift with the wind."""
 
-    def __init__(self, n1, n3):
+    def __init__(self, n1, n3, horizon):
         self.n1, self.n3 = n1, n3
-        self.prepare_stars()
+        self.prepare_stars(horizon)
         self.prepare_clouds()
         self.cloud_keys = {}
 
-    def prepare_stars(self):
+    def prepare_stars(self, horizon):
         g = torch.Generator().manual_seed(2024)
         groups = []
         for n, smallest, exponent, cap in ((52000, 0.016, 0.42, 0.16), (7000, 0.060, 0.62, 1.5), (520, 0.70, 0.55, 4.6)):
@@ -46,7 +47,7 @@ class Sky:
         cold, warm = torch.tensor([[0.84, 0.91, 1.0]]), torch.tensor([[1.0, 0.93, 0.84]])
         tint = (cold + (warm - cold) * kind**1.8).to(DEVICE)
         self.catalogue = torch.cat((merged, tint, torch.rand(n, 4, generator=g).to(DEVICE)), 1)
-        self.scatter_stars, = load("particles", "stars")
+        self.scatter_stars, = load("stars", "stars", HORIZON=horizon)
 
     def stars(self, t, m):
         """Draw the twinkling stars."""

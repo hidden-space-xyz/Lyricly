@@ -13,7 +13,7 @@ extern "C" __global__ void shake(float* output, Image image, Image n3, int rows,
     float px = (column + 0.5f) / DENSITY, py = (row + 0.5f) / DENSITY, dx = (px - CX) * 0.9945f, dy = (py - H / 2) * 0.9945f;
     float x = CX + dx - dy * (float)tilt + (float)offset_x, y = H / 2 + dy + dx * (float)tilt + (float)offset_y;
     if (heat > 0.02) {
-        float above = smoothstep(WATERLINE + 6.0f, WATERLINE - 40.0f, py) * (float)heat;
+        float above = smoothstep(HORIZON + 6.0f, HORIZON - 40.0f, py) * (float)heat;
         if (above > 0) {
             x += sample_noise(n3, px / 1300, py / 1000 + (float)rise) * above;
             y += sample_noise(n3, px / 1300 + 0.5f, py / 1000 + (float)rise) * above * 0.6f;

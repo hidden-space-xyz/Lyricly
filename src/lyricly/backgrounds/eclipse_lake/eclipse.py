@@ -2,8 +2,8 @@
 
 import torch
 
-from ..geometry import DISC_RADIUS
-from .core import DEVICE
+from ...render.core import DEVICE
+from .composition import DISC_RADIUS
 from .kernels import load
 
 

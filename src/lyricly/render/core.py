@@ -1,8 +1,8 @@
-"""Shared building blocks: frame geometry, easing, the camera, noise and image sampling.
+"""Shared building blocks: frame geometry, the camera, noise and image sampling.
 
 Positions and lengths are measured in units of a 1920x1080 frame, and the functions that work on images convert
 them to pixels. The sky is described by ``x``, the distance to
-the centre, and ``h``, the height above the waterline, as seen by a level camera.
+the centre, and ``h``, the height above the horizon, as seen by a level camera.
 """
 
 import math
@@ -13,39 +13,16 @@ import torch
 import torch.nn.functional as F
 from PIL import Image
 
-from ..geometry import CX, FOCAL, frame, WATERLINE
+from ..geometry import CX, FOCAL, frame
 from .kernels import load
 
 DEVICE = "cuda"
 
 
-def smoothstep(a, b, x):
-    """Ease from 0 at ``a`` to 1 at ``b``."""
-    u = min(max((x - a) / (b - a), 0.0), 1.0)
-    return u * u * (3 - 2 * u)
-
-
 def smoothstep_t(a, b, x):
-    """Tensor version of :func:`smoothstep`; ``a`` greater than ``b`` reverses it."""
+    """Tensor version of ``smoothstep``; ``a`` greater than ``b`` reverses it."""
     u = ((x - a) / (b - a)).clamp(0, 1)
     return u * u * (3 - 2 * u)
-
-
-def mix(a, b, u):
-    return a + (b - a) * u
-
-
-def keyframes(points, t):
-    """Interpolate a list of ``(time, value)`` points with smooth easing."""
-    for (a, x), (b, y) in zip(points, points[1:]):
-        if t <= b:
-            return mix(x, y, smoothstep(a, b, t))
-    return points[-1][1]
-
-
-def three_way(a, b, c, u):
-    """Blend three values along ``u``, with the middle one around 0.4."""
-    return mix(a, b, smoothstep(0.0, 0.40, u)) if u < 0.40 else mix(b, c, smoothstep(0.40, 0.78, u))
 
 
 def pixel_centers(count, first=0):
@@ -60,14 +37,14 @@ def color(*c):
 
 
 class Camera:
-    """A camera on the shore, tilted ``angle`` radians above the horizon."""
+    """A camera tilted ``angle`` radians above a horizon that is at the height ``horizon`` of the frame when it is level."""
 
-    def __init__(self, angle):
+    def __init__(self, angle, horizon):
         self.angle = angle
-        self.horizon_y = WATERLINE + FOCAL * math.tan(min(angle, 1.5))
+        self.horizon_y = horizon + FOCAL * math.tan(min(angle, 1.5))
         self.height = frame.rows_above(self.horizon_y)
         y = pixel_centers(frame.height)
-        self.lens = torch.atan((WATERLINE - y) / FOCAL)[:, None]
+        self.lens = torch.atan((horizon - y) / FOCAL)[:, None]
         self.b = self.lens + angle
         cap = self.b.clamp(max=1.48)
         self.stretch = torch.cos(self.lens) / torch.cos(cap)
@@ -194,34 +171,3 @@ def cells3d(seed, cells, n=128):
 def wrap3d(v):
     """Repeat the first slice of a volume at the end so that it tiles when interpolated."""
     return F.pad(v[None], (0, 1, 0, 1, 0, 1), mode="circular") if v.dim() == 4 else F.pad(v[None, None], (0, 1, 0, 1, 0, 1), mode="circular")
-
-
-def lightning_bolt(seed, x0, x1):
-    """Draw a branching bolt from ``x0`` at the top to ``x1`` at the horizon."""
-    g = torch.Generator().manual_seed(seed)
-
-    def fracture(a, b, levels, amplitude):
-        pts = [a, b]
-        for _ in range(levels):
-            refined = [pts[0]]
-            for p, q in zip(pts, pts[1:]):
-                d = (torch.rand(2, generator=g) - 0.5) * amplitude
-                refined += [((p[0] + q[0]) / 2 + d[0].item(), (p[1] + q[1]) / 2 + d[1].item() * 0.4), q]
-            pts, amplitude = refined, amplitude * 0.56
-        return pts
-
-    trunk = fracture((x0 / 2, -10), (x1 / 2, WATERLINE / 2 - 12), 6, 110)
-    segments = [(p, q, 1.0) for p, q in zip(trunk, trunk[1:])]
-    for k in (18, 30, 44):
-        a = trunk[k]
-        side = 1 if torch.rand(1, generator=g).item() > 0.5 else -1
-        branch = fracture(a, (a[0] + side * (50 + 70 * torch.rand(1, generator=g).item()), a[1] + 60 + 60 * torch.rand(1, generator=g).item()), 4, 34)
-        segments += [(p, q, 0.45) for p, q in zip(branch, branch[1:])]
-    y, x = torch.meshgrid(pixel_centers(frame.waterline // 2), pixel_centers(frame.width // 2), indexing="ij")
-    light = torch.zeros_like(x)
-    for (ax, ay), (bx, by), f in segments:
-        dx, dy = bx - ax, by - ay
-        u = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy + 1e-6)).clamp(0, 1)
-        d2 = (x - ax - u * dx) ** 2 + (y - ay - u * dy) ** 2
-        light = torch.maximum(light, f * (torch.exp(-d2 / 0.9) * 2.2 + 0.10 / (1 + d2 / 30)))
-    return light

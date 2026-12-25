@@ -1,7 +1,7 @@
 """CUDA kernels that draw the picture, compiled when a scene is created.
 
 Each ``.cu`` file is compiled after ``common.cu``, with the geometry of the frame and the constants that Python
-gives it as macros.
+gives it as macros. The kernels that only one background uses are in its own folder.
 """
 
 import os
@@ -9,7 +9,7 @@ from importlib.resources import files
 
 import torch
 
-from ...geometry import CX, DISC_RADIUS, FOCAL, frame, H, W, WATERLINE
+from ...geometry import CX, FOCAL, frame, H, W
 
 SOURCES = files(__package__)
 BLOCK = 16
@@ -35,15 +35,15 @@ class Kernel:
         self.launch(grid=(-(-count // BLOCK**2), 1, 1), block=(BLOCK**2, 1, 1), args=list(arguments))
 
 
-def load(file, *names, tables=None, **constants):
-    """Compile a ``.cu`` file and return the kernels with the given names."""
+def load(file, *names, folder=SOURCES, tables=None, **constants):
+    """Compile a ``.cu`` file of a folder and return the kernels with the given names."""
     from torch.cuda._utils import _cuda_load_module, _nvrtc_compile
 
-    constants = dict(W=W, H=H, CX=CX, FOCAL=FOCAL, WATERLINE=WATERLINE, DISC_RADIUS=DISC_RADIUS, DENSITY=float(frame.density)) | constants
+    constants = dict(W=W, H=H, CX=CX, FOCAL=FOCAL, DENSITY=float(frame.density)) | constants
     code = [f"#define {key} {_literal(value)}\n" for key, value in constants.items()]
     for key, values in (tables or {}).items():
         code.append(f"static const __device__ float {key}[] = {{{', '.join(_literal(float(v)) for v in values)}}};\n")
-    code += [(SOURCES / source).read_text(encoding="utf-8") for source in ("common.cu", f"{file}.cu")]
+    code += [source.read_text(encoding="utf-8") for source in (SOURCES / "common.cu", folder / f"{file}.cu")]
     binary, _ = _nvrtc_compile("".join(code), names[0], nvcc_options=["-fmad=false"])
     module = _cuda_load_module(binary, list(names))
     return [Kernel(module[name]) for name in names]

@@ -3,19 +3,12 @@
 import re
 import unicodedata
 
+from .animation import EFFECTS, ENTRANCES, EXITS
 from .errors import LyriclyError
 from .text.fonts import FONTS
 
 SECTIONS = ("SOFT", "NORMAL", "INTENSE", "VERY INTENSE")
-ENTRANCES = ("write", "mist", "phrase", "emerge", "pop", "slide", "slam", "charge", "gust", "erupt")
-EXITS = ("mist", "wind", "fall", "dust", "ash", "glass", "threads", "water", "hollow")
 KINDS = ("script", "accent", "shout", "ice")
-EFFECTS = (
-    "approach", "bars", "bend", "blackout", "burn", "claw", "clear", "coin", "crack", "dazzle", "double", "drip", "drop", "dust",
-    "early", "echo", "ember", "engrave", "evaporate", "fall", "flicker", "flip", "focus", "freeze", "gather", "grow", "heartbeat",
-    "hide", "hollow", "lift", "open", "push", "recede", "resist", "ripple", "shatter", "shine", "shrink", "sink", "smear", "spin",
-    "split", "squeeze", "stain", "strike", "threads", "tremble", "unmirror", "wave",
-)
 
 
 def normalize(text):
@@ -57,7 +50,7 @@ def _parse_word(number, token):
         raise LyriclyError(f"lyrics line {number}: cannot read '{token}'; write the tags after the word and its punctuation, without spaces")
     word = {"text": match[1], "kind": "base", "effect": None}
     for tag in filter(None, (match[2] or "").split(",")):
-        _choose(f"lyrics line {number}", "tag", tag, KINDS + EFFECTS)
+        _choose(f"lyrics line {number}", "tag", tag, (*KINDS, *EFFECTS))
         word["kind" if tag in KINDS else "effect"] = tag
     return word
 

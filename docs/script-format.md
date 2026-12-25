@@ -18,7 +18,7 @@ A line in brackets sets the intensity from there on: `[SOFT]`, `[NORMAL]`, `[INT
 - ` | ` starts a new row.
 - ` / ` starts a new row too, and marks the half of the verse. It can appear once per verse.
 
-Both need a space on each side. Rows are only a proposal: when a verse fills the disc better that way, the layout joins the rows of the same half.
+Both need a space on each side. Rows are only a proposal: when a verse fills its area better that way, the layout joins the rows of the same half.
 
 ## Directives
 

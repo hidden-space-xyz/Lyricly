@@ -5,14 +5,14 @@ import shutil
 import tomllib
 from pathlib import Path
 
+from .backgrounds import BACKGROUNDS, DEFAULT_BACKGROUND, load_background
 from .errors import LyriclyError
 
-CURVES = ("swell", "fire", "heat", "silt", "clouds", "wind", "light", "zoom", "fade")
-EVENTS = {"drops": 1, "shooting_stars": 7, "lightning": 3, "light_pulses": 1, "light_beams": 2}
 SETTINGS = {
     "title": str,
     "audio": str,
     "language": str,
+    "background": str,
     "vocals": dict,
     "curves": dict,
     "events": dict,
@@ -37,6 +37,7 @@ class Project:
         self.audio = (self.input / data["audio"]).resolve()
         self.title = data.get("title") or self.folder.name
         self.language = data.get("language") or None
+        self.background = load_background(data.get("background", DEFAULT_BACKGROUND))
         self.vocal_start = data.get("vocals", {}).get("start")
         self.vocal_end = data.get("vocals", {}).get("end")
         self.curves = data.get("curves", {})
@@ -62,20 +63,24 @@ class Project:
                 raise LyriclyError(f"{config}: '{key}' has the wrong type")
         if "audio" not in data:
             raise LyriclyError(f"{config}: 'audio' is required")
+        background = data.get("background", DEFAULT_BACKGROUND)
+        if background not in BACKGROUNDS:
+            raise LyriclyError(f"{config}: unknown background '{background}'; use one of {', '.join(BACKGROUNDS)}")
+        timeline = load_background(background).Timeline
         for key, value in data.get("vocals", {}).items():
             if key not in ("start", "end") or not isinstance(value, (int, float)):
                 raise LyriclyError(f"{config}: [vocals] only accepts numeric 'start' and 'end'")
         for name, points in data.get("curves", {}).items():
-            if name not in CURVES:
-                raise LyriclyError(f"{config}: unknown curve '{name}'; use one of {', '.join(CURVES)}")
+            if name not in timeline.curve_names():
+                raise LyriclyError(f"{config}: unknown curve '{name}'; use one of {', '.join(timeline.curve_names())}")
             if not _is_table(points, 2) or not points:
                 raise LyriclyError(f"{config}: curve '{name}' must be a list of [seconds, value] pairs")
             if any(b[0] <= a[0] for a, b in zip(points, points[1:])):
                 raise LyriclyError(f"{config}: the times of curve '{name}' must increase")
         for name, rows in data.get("events", {}).items():
-            if name not in EVENTS:
-                raise LyriclyError(f"{config}: unknown event '{name}'; use one of {', '.join(EVENTS)}")
-            size = EVENTS[name]
+            if name not in timeline.EVENTS:
+                raise LyriclyError(f"{config}: unknown event '{name}'; use one of {', '.join(timeline.EVENTS)}")
+            size = timeline.EVENTS[name]
             if not (_is_numbers(rows) if size == 1 else _is_table(rows, size)):
                 shape = "numbers" if size == 1 else f"rows of {size} numbers"
                 raise LyriclyError(f"{config}: event '{name}' must be a list of {shape}")

@@ -14,7 +14,7 @@ extern "C" __global__ void paint(
     float* layers, Image opacity, Image color, int textured, int rows, int columns, int first_row, int first_column, int frame_rows, int frame_columns, double alpha, double mirror_alpha
 ) {
     PIXEL(rows, columns)
-    float a = saturate(opacity[index] * smoothstep(WATERLINE - 2.0f, WATERLINE - 14.0f, (row + first_row) / DENSITY));
+    float a = saturate(opacity[index] * smoothstep(FLOOR - 2.0f, FLOOR - 14.0f, (row + first_row) / DENSITY));
     if (a == 0) return;
     Color c = textured ? pixel(color, size, index) : load(color);
     int frame_size = frame_rows * frame_columns, place = (row + first_row) * frame_columns + column + first_column;
@@ -24,9 +24,4 @@ extern "C" __global__ void paint(
         store(layer, frame_size, place, pixel(layer, frame_size, place) * (1 - b) + c * b);
         layer[3 * frame_size + place] = 1 - (1 - layer[3 * frame_size + place]) * (1 - b);
     }
-}
-
-extern "C" __global__ void dust(float* canvas, Image points, int count, int rows, int columns) {
-    POINT(count)
-    splat(canvas, rows, columns, points[index], points[count + index], points + 2 * count + index, 1);
 }

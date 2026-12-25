@@ -5,8 +5,9 @@ import math
 import torch
 import torch.nn.functional as F
 
-from ..geometry import FOCAL, frame
-from .core import DEVICE, downsample, gaussian_blur, smoothstep
+from ...easing import smoothstep
+from ...geometry import FOCAL, frame
+from ...render.core import DEVICE, downsample, gaussian_blur
 from .kernels import load
 
 EYE_HEIGHT = 1.75

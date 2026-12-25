@@ -106,11 +106,11 @@ A verse of the script looks like this:
 @in:gust @font:playfair @out:glass Every window | in the house / fell into | the cold sea
 ```
 
-[docs/script-format.md](docs/script-format.md) describes the directives, the typefaces, the word tags and their 49 effects, and
+[docs/script-format.md](docs/script-format.md) describes the directives, the typefaces, the word tags and their effects, and
 [docs/configuration.md](docs/configuration.md) the settings, curves and events of each song.
 
 > [!NOTE]
-> - There is one visual theme, the eclipse, always in 16:9.
+> - There is one background, the eclipse over the lake, always in 16:9. The code is ready to [add more](docs/architecture.md#adding-a-background).
 > - The included typefaces are only sure to cover the Latin alphabet.
 > - Choirs, heavy vocal effects and very fast delivery may need corrections in `input/timing.json`.
 

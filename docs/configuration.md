@@ -25,6 +25,7 @@ Only `audio` is required. Its path is relative to the `input` folder.
 title = "My song"
 audio = "song.wav"
 language = "en"
+background = "eclipse_lake"
 
 [vocals]
 start = 22.4
@@ -35,11 +36,12 @@ end = 181.0
 | --- | --- |
 | `title` | Title in the metadata of the video |
 | `language` | Language code of the lyrics; detected when omitted |
+| `background` | Background of the video. There is one for now, `eclipse_lake`, a total eclipse over a lake, which is also the default |
 | `vocals.start`, `vocals.end` | Start of the first word and end of the last one, when the analysis gets them wrong. They are applied by `analyze` |
 
 ### Curves
 
-The scene follows curves that are derived from the sections. The `[curves]` table replaces any of them with a list of `[seconds, value]` points, joined with smooth easing:
+The scene follows curves that are derived from the sections. Each background has its own, except `fade`, which is common to all; these are the ones of `eclipse_lake`. The `[curves]` table replaces any of them with a list of `[seconds, value]` points, joined with smooth easing:
 
 ```toml
 [curves]
@@ -60,7 +62,7 @@ wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
 
 ### Events
 
-The `[events]` table replaces the automatic one-off events. An empty list removes them.
+The `[events]` table replaces the automatic one-off events, which also depend on the background. An empty list removes them.
 
 ```toml
 [events]

@@ -1,6 +1,6 @@
-"""Composition of the picture, and the size and rate that it is drawn at.
+"""Units of the picture, and the size and rate that it is drawn at.
 
-Every position and length of the composition is measured in units of a 1920x1080 frame. ``frame`` says how
+Every position and length is measured in units of a 1920x1080 frame. ``frame`` says how
 many pixels each of those units takes, so that the same picture can be drawn at any resolution. The curves of
 the timeline always have ``TICKS`` samples per second, whatever the frame rate of the video.
 """
@@ -9,8 +9,6 @@ import math
 
 W, H = 1920, 1080
 CX = W / 2
-WATERLINE = 680
-DISC_RADIUS = 575.0
 FOCAL = 1100.0
 TICKS = 60
 
@@ -30,7 +28,6 @@ class Frame:
         self.height = RESOLUTIONS[resolution]
         self.density = self.height / H
         self.width = round(W * self.density)
-        self.waterline = self.rows_above(WATERLINE)
 
     def rows_above(self, y):
         """Rows of pixels whose centre is above the height ``y`` of the frame."""
