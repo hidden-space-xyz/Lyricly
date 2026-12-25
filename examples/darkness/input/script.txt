@@ -1,18 +1,18 @@
 [SOFT]
 @in:write @font:alexbrush @out:mist I had a dream, | which / was not all | a dream.
-@in:mist @font:cormorant @out:water The bright | sun was / extinguish'd, | and the stars
+@in:mist @font:cormorant @out:dust The bright | sun was / extinguish'd, | and the stars
 
 [NORMAL]
-@in:mist @font:cormorant/allura @out:water Did wander | darkling / in the eternal | space,
-@in:pop @font:playfair/lora @out:ash Rayless, | and pathless, / and the icy earth
+@in:rise @font:cormorant/allura @out:sink Did wander | darkling / in the eternal | space,
+@in:phrase @font:playfair/lora @out:fall Rayless, | and pathless, / and the icy earth
 
 [INTENSE]
-@in:gust @font:playfair @out:threads Swung blind | and blackening / in the | moonless air;
-@in:charge @font:bodoni @out:wind Morn came and | went—and came, / and brought | no day,
+@in:slam @font:playfair @out:burst Swung blind | and blackening / in the | moonless air;
+@in:whip @font:bodoni @out:wind Morn came and | went—and came, / and brought | no day,
 
 [VERY INTENSE]
-@in:erupt @font:playfair-black @out:glass And men | forgot their / passions | in the dread
-@in:charge @font:bodoni-black @out:dust Of this their | desolation; / and all hearts
+@in:flash @font:playfair-black @out:burst And men | forgot their / passions | in the dread
+@in:quake @font:bodoni-black @out:glass Of this their | desolation; / and all hearts
 
 [SOFT]
-@in:phrase @font:caslon @out:hollow Were chill'd | into a selfish / prayer | for light.
+@in:drift @font:caslon @out:write Were chill'd | into a selfish / prayer | for light.

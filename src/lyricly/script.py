@@ -80,7 +80,7 @@ def parse_script(text):
         if heading:
             section = _choose(where, "section", heading[1].strip().upper(), SECTIONS)
             continue
-        verse = {"section": section, "entrance": "mist", "exit": "mist", "fonts": ["cormorant", "cormorant"], "invisible": False}
+        verse = {"section": section, "entrances": ["mist", "mist"], "exits": ["mist", "mist"], "fonts": ["cormorant", "cormorant"], "invisible": False}
         while line.startswith("@"):
             directive, _, line = line.partition(" ")
             line = line.lstrip()
@@ -88,12 +88,11 @@ def parse_script(text):
             if name == "invisible":
                 verse["invisible"] = True
             elif name == "in":
-                verse["entrance"] = _choose(where, "entrance", value, ENTRANCES)
+                verse["entrances"] = _choose_halves(where, "entrance", value, ENTRANCES)
             elif name == "out":
-                verse["exit"] = _choose(where, "exit", value, EXITS)
+                verse["exits"] = _choose_halves(where, "exit", value, EXITS)
             elif name == "font":
-                fonts = [_choose(where, "font", font, FONTS) for font in value.split("/")]
-                verse["fonts"] = [fonts[0], fonts[-1]]
+                verse["fonts"] = _choose_halves(where, "font", value, FONTS)
             else:
                 raise LyriclyError(f"{where}: unknown directive '@{name}'")
         verse["words"] = _parse_words(where, line)
@@ -127,6 +126,12 @@ def _choose(where, what, value, options):
     if value not in options:
         raise LyriclyError(f"{where}: unknown {what} '{value}'; use one of {', '.join(options)}")
     return value
+
+
+def _choose_halves(where, what, value, options):
+    """Read one name for the whole verse, or one for each half separated by a slash."""
+    names = [_choose(where, what, name, options) for name in value.split("/")]
+    return [names[0], names[-1]]
 
 
 def merge_sources(verses, lyrics, timed):

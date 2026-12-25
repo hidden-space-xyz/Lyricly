@@ -25,7 +25,7 @@ class WordShapes:
     def __init__(self, fine_noise, soft_noise, floor):
         self.rows = frame.rows_above(floor)
         self.letter, self.paint_kernel = load("words", "letter", "paint", FLOOR=floor)
-        names = ["warp", "shatter", "fly", *(f"{look.key}_{stage}" for look in (Ink, *LOOKS) for stage in look.stages)]
+        names = ["warp", "shatter", "follow", "fly", "blast", *(f"{look.key}_{stage}" for look in (Ink, *LOOKS) for stage in look.stages)]
         kernels = dict(zip(names, load("looks", *names, LENS=LENS, SMEAR_STEPS=round(56 * max(1.0, frame.density)))))
         self.warp_kernel, self.ink = kernels["warp"], Ink(kernels, soft_noise, fine_noise)
         self.looks = [look(kernels, soft_noise, fine_noise) for look in LOOKS]
@@ -45,13 +45,12 @@ class WordShapes:
         return cx, cy, x0, x1, y0, y1
 
     def plain(self, p, q, rot, cx, cy, x0, y0, columns, rows):
-        """Draw a word that only moves, turns, stretches or is being written."""
+        """Draw a word that only moves, turns or stretches."""
         g = math.radians(rot)
-        tip = -0.35 * p["x_height"] + (p["width"] + 0.9 * p["x_height"]) * q["write"] if q["write"] < 1.12 else 1e5
         a = torch.empty(rows, columns, device=DEVICE)
         self.letter(
             rows, columns, a, p["img"], *p["img"].shape[1:], rows, columns, y0, x0, float(cx), float(cy), math.cos(g), math.sin(g),
-            float(q["skew"]), float(q["sx"]), float(q["sy"]), p["width"] / 2, float(p["base"] - p["pivot"]), float(tip),
+            float(q["skew"]), float(q["sx"]), float(q["sy"]), p["width"] / 2, float(p["base"] - p["pivot"]),
         )
         return a
 
@@ -87,7 +86,7 @@ class WordShapes:
         if x1 - x0 < 2 or y1 - y0 < 2:
             return None
         region = slice(y0, y1), slice(x0, x1)
-        if not q["turn"] and all(look.plain for look in looks):
+        if not q["turn"] and not looks:
             a = self.plain(p, q, rot, cx, cy, x0, y0, x1 - x0, y1 - y0)
             return region, self.soften(q, a, blur), q["color"], q["light"]
         patch = self.warp(p, q, t, rot, cx, cy, x0, y0, x1 - x0, y1 - y0)

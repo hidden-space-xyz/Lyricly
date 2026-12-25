@@ -1,12 +1,12 @@
 """What the tags of the lyrics do to their words, in alphabetical order.
 
-The trait ``entrance`` replaces the entrance of the verse with another one for the word.
+The trait ``entrance`` replaces the entrance of the verse with another one for the word, always at the same pace.
 """
 
 import math
 
 from ..easing import ease_out, mix, smoothstep
-from .motion import impact
+from .motion import from_dust, impact
 from .registry import Registry
 
 EFFECTS = Registry(entrance=None)
@@ -179,9 +179,7 @@ def freeze(p, q, now):
 
 def form_from_dust(p, q, now):
     """Enter as dust that comes together."""
-    u = min(1.0, max(0.0, (now.since + 0.55) / 0.75))
-    q["dust"] = 0.92 * (1 - u) ** 1.3
-    return min(1.0, u * 6)
+    return from_dust(q, (now.since + 0.55) / 0.75)
 
 
 @EFFECTS.add(entrance=form_from_dust)

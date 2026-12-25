@@ -1,6 +1,8 @@
 #define EMBER_GLOW rgb(2.6f, 0.80f, 0.16f)
 #define FROST rgb(0.86f, 1.10f, 1.30f)
 #define STRIKE_INK rgb(1.25f, 0.34f, 0.10f)
+#define WHITE_HOT rgb(3.4f, 2.2f, 1.1f)
+#define TRAIL 16
 
 struct Word {
     float width, height, x_height, unit, base, pivot, seed;
@@ -32,6 +34,12 @@ extern "C" __global__ void warp(
     place[size + index] = y / (float)scale_y + word->base - word->pivot;
     ink[index] = 1;
     store(color, size, index, load(tone) * (float)light);
+}
+
+LOOK(cover_bend, double amount) {
+    PATCH
+    ink[index] *= smoothstep(p.height + 1, p.height - 1, y);
+    place[size + index] = y - u * p.height;
 }
 
 LOOK(ripple_bend, double amount) {
@@ -184,10 +192,22 @@ LOOK(bars_tint, double amount) {
     ink[index] = fmaxf(ink[index] * (1 - falls * gap), 0.60f * bar * falls);
 }
 
-LOOK(write_tint, double amount) {
+extern "C" __global__ void follow(float* values, Image ink, int rows, int columns, double cost) {
+    PIXEL(rows, columns)
+    if (ink[index] == 0) return;
+    float smallest = values[index];
+    for (int j = max(row - 1, 0); j <= min(row + 1, rows - 1); j++)
+        for (int i = max(column - 1, 0); i <= min(column + 1, columns - 1); i++)
+            if (ink[j * columns + i] > 0) smallest = fminf(smallest, values[j * columns + i] + (float)cost * (i != column && j != row ? 1.414f : 1.0f));
+    values[index] = smallest;
+}
+
+LOOK(write_tint, double amount, double finish, Image strokes, int stroke_rows, int stroke_columns, double edge) {
     PATCH
-    float tip = -0.35f * p.x_height + (p.width + 0.9f * p.x_height) * u;
-    ink[index] *= smoothstep(tip + 10, tip - 26, x - 0.22f * (y - p.base + p.pivot));
+    float e = edge, tip = finish, moment = sample_plane(strokes, stroke_rows, stroke_columns, x / p.width * stroke_columns, y / p.height * stroke_rows);
+    float fresh = tip * (1 + e) - moment;
+    ink[index] *= smoothstep(0.0f, e, fresh) * smoothstep(0.0f, e, moment + e - u * (1 + e));
+    store(color, size, index, pixel(color, size, index) * (1 + 1.1f * expf(-square(fresh / (3 * e))) * smoothstep(1.0f, 0.8f, tip)));
 }
 
 LOOK(burn_tint, double amount) {
@@ -260,6 +280,30 @@ extern "C" __global__ void fly(
 LOOK(dust_tint, double amount, Image canvas) {
     PATCH
     ink[index] = fmaxf(ink[index] * smoothstep(u - 0.012f, u + 0.012f, dissolve(n3, p, x, y)), fminf(canvas[index], 1.0f));
+}
+
+extern "C" __global__ void blast(
+    float* canvas, const Word* word, Image points, int count, int rows, int columns, double amount, double weight,
+    double left, double top, double cosine, double sine, double scale_x, double scale_y
+) {
+    POINT(count)
+    const Word p = *word;
+    float x = points[index], y = points[count + index], r1 = points[2 * count + index], r2 = points[3 * count + index], e = sqrtf(p.unit), u = amount;
+    float gx = (x - p.width / 2) * (float)scale_x, gy = (y - p.base + p.pivot) * (float)scale_y;
+    float chance = wrap(91.7f * r1 + 37.3f * r2), spread = mix(6.28f, 1.3f, smoothstep(0.0f, 0.9f * p.x_height, sqrtf(gx * gx + gy * gy)));
+    float angle = atan2f(1.7f * gy, gx) + spread * (chance - 0.5f), reach = e * (12 + 400 * r1 * r1);
+    float power = powf(1 - u, 1.6f) * (float)weight * (0.55f + 0.9f * r2) / TRAIL;
+    for (int k = 0; k < TRAIL; k++) {
+        float v = fmaxf(u - 0.004f * (k + chance), 0.0f), travel = reach * (1 - (1 - v) * (1 - v) * (1 - v));
+        float px = gx + travel * cosf(angle), py = gy + travel * sinf(angle) + 60 * e * v * v;
+        splat(canvas, rows, columns, (float)left + px * (float)cosine - py * (float)sine, (float)top + px * (float)sine + py * (float)cosine, &power, 1);
+    }
+}
+
+LOOK(blast_tint, double amount, Image canvas) {
+    PATCH
+    ink[index] = fmaxf(ink[index] * smoothstep(0.10f, 0.0f, u), fminf(canvas[index], 1.0f));
+    store(color, size, index, mix(pixel(color, size, index), mix(WHITE_HOT, EMBER_GLOW, saturate(1.6f * u)), smoothstep(0.0f, 0.10f, u)));
 }
 
 LOOK(stain_finish, double amount, Image halo) {

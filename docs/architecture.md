@@ -42,7 +42,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 
 ## Animation
 
-`animation/` says what each word does over time, without drawing anything. `entrances.py`, `effects.py` and `exits.py` have one function per name of the script or the lyrics, which changes the state of the word: its position, its size, its blur, how burnt it is. The names that the script accepts come from there.
+`animation/` says what each word does over time, without drawing anything. `entrances.py`, `effects.py` and `exits.py` have one function per name of the script or the lyrics, which changes the state of the word: its position, its size, its blur, how burnt it is. The names that the script accepts come from there. `tempo.py` has the pace of the entrances and exits in each section, and decides when each word leaves, so that it is gone before the next verse needs its place. The effects always run at the same pace.
 
 ## Render
 
@@ -140,4 +140,4 @@ class Scene(scene.Scene):
 2. If moving, turning, scaling, blurring or fading the word is not enough, write a `Look` in `render/word_looks.py`, with a `key` that the effect sets in the state and the `stages` in which it acts, and give it its place in `LOOKS`. Each stage is a kernel called `<key>_<stage>` in `render/kernels/looks.cu`: `bend` moves the points where the word is read, `read` reads its ink, `tint` changes the ink or the colour, and `finish` acts after the blur. The effects, the entrances and the exits can share it.
 3. Describe it in [script-format.md](script-format.md).
 
-Entrances and exits are added in the same way, in `animation/entrances.py` and `animation/exits.py`; both return the opacity of the word. To make `lyricly script` choose them, add them to `STYLES` in `autoscript.py`.
+Entrances and exits are added in the same way, in `animation/entrances.py` and `animation/exits.py`; both return the opacity of the word. Write them at the pace of a normal section, because `tempo.py` slows them down or speeds them up in the others. The effect of the word, if it has one, has already changed the state when they run, so they add to it instead of replacing it. To make `lyricly script` choose them, add them to `STYLES` in `autoscript.py`.

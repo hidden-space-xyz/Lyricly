@@ -13,6 +13,8 @@ Two files decide how the lyrics are shown: `input/script.txt` describes the vers
 
 A line in brackets sets the intensity from there on: `[SOFT]`, `[NORMAL]`, `[INTENSE]` or `[VERY INTENSE]`. It drives the weather, the fire, the water and the colour of the scene: blue when it is soft, white when it is normal, orange when it is intense and red when it is very intense.
 
+It also sets the pace of the [transitions](#transitions).
+
 ## Rows
 
 - ` | ` starts a new row.
@@ -26,16 +28,67 @@ They go before the words, in any order, and are all optional.
 
 | Directive | Meaning | Default |
 | --- | --- | --- |
-| `@in:` | Entrance | `mist` |
-| `@out:` | Exit | `mist` |
+| `@in:` | Entrance, or one per half: `@in:flash/slam` | `mist` |
+| `@out:` | Exit, or one per half: `@out:burst/whip` | `mist` |
 | `@font:` | Typeface, or one per half: `@font:allura/cormorant` | `cormorant` |
 | `@invisible` | The first half turns invisible when it ends and only its reflection remains | |
 
-**Entrances.** Calm: `write`, `mist`, `phrase` (row by row), `emerge` (from the water), `pop`, `slide`. Violent: `slam`, `charge`, `gust`, `erupt`.
-
-**Exits.** `mist`, `wind`, `fall`, `dust`, `ash`, `glass`, `threads`, `water`, `hollow`.
-
 **Typefaces.** Calligraphic: `alexbrush`, `allura`, `parisienne`, `greatvibes`, `petitformal`. Italic: `cormorant`, `caslon`, `lora`, `playfair`, `playfair-black`, `bodoni`, `bodoni-black`. Capitals: `cinzel`, `cinzel-black`.
+
+## Transitions
+
+The same transition is slower in a soft section and faster in an intense one. In the calm sections the words also leave one after another, and in the intense ones all the words of a row leave at once. A word that is in the way of the next verse leaves in time, however little time there is.
+
+`lyricly script` chooses them from a different list for each intensity, but any of them can be used in any section.
+
+| Entrance | The word… | Chosen when it is |
+| --- | --- | --- |
+| `write` | is drawn stroke by stroke, as if someone were writing it | soft |
+| `mist` | condenses out of the mist | soft, normal |
+| `drift` | floats down like a feather | soft |
+| `phrase` | appears with its whole row and lights up when it is sung | soft, normal |
+| `emerge` | rises from the water | soft |
+| `water` | settles like a reflection | soft, normal |
+| `dust` | comes together out of dust | soft |
+| `hollow` | shows its outline and fills up | soft |
+| `threads` | weaves itself out of loose threads | soft |
+| `pop` | swells into place | normal |
+| `slide` | slides in from one side | normal |
+| `rise` | comes up from behind its line | normal |
+| `turn` | swings around its vertical axis | normal |
+| `roll` | tips up around its horizontal axis | normal |
+| `slam` | hits the picture from the front | intense, very intense |
+| `charge` | hits the picture with its whole row | intense, very intense |
+| `gust` | arrives carried by the wind | intense |
+| `whip` | shoots in from one side and springs back | intense, very intense |
+| `glass` | snaps together out of shards | intense |
+| `flash` | appears whole and white-hot, and cools down | intense, very intense |
+| `erupt` | shoots up from below | very intense |
+| `ash` | is born from its embers | very intense |
+| `quake` | appears whole, shaking until it settles | very intense |
+
+| Exit | The word… | Chosen when it is |
+| --- | --- | --- |
+| `mist` | dissolves into mist | soft, normal |
+| `write` | vanishes stroke by stroke | soft |
+| `drift` | floats away like smoke | soft |
+| `ink` | spreads and fades like ink in water | soft |
+| `water` | sinks rippling | soft |
+| `dust` | turns to dust | soft |
+| `hollow` | leaves only its outline | soft |
+| `threads` | unravels | soft, normal |
+| `fall` | falls out of focus | normal |
+| `slide` | slides out to one side | normal |
+| `sink` | goes down behind its line | normal |
+| `turn` | swings around its vertical axis | normal |
+| `roll` | tips over around its horizontal axis | normal |
+| `wind` | is carried away by the wind | intense |
+| `ash` | burns away | normal, intense, very intense |
+| `glass` | breaks into shards | intense, very intense |
+| `whip` | recoils and is yanked out | intense |
+| `implode` | collapses into a point of light | intense, very intense |
+| `erupt` | shoots upwards | intense, very intense |
+| `burst` | explodes into sparks | intense, very intense |
 
 ## Word tags
 

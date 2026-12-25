@@ -9,9 +9,14 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from ..geometry import frame
 from .core import DEVICE, gaussian_blur
+
+STROKE_DENSITY = 0.5
+STROKE_DELAY = 0.45
+STROKE_EDGE = 8.0
 
 
 @dataclass
@@ -39,18 +44,17 @@ class Look:
     and ``finish`` changes the ink after the word has been blurred. ``stages`` names those in which the look takes
     part, each with a kernel called ``<key>_<stage>``. Only the first active look with a ``read`` reads the word.
 
-    ``neutral`` is the value of ``key`` that leaves the look off, and ``plain`` says that the kernel of the words
-    without deformations can draw it too.
+    ``neutral`` is the value of ``key`` that leaves the look off.
     """
 
-    key, stages, neutral, plain = None, (), 0.0, False
+    key, stages, neutral = None, (), 0.0
 
     def __init__(self, kernels, n1, n3):
         self.kernels, self.n1, self.n3 = kernels, n1, n3
 
     def active(self, q):
         """Tell whether the state of a word needs this look."""
-        return bool(q[self.key])
+        return q[self.key] != self.neutral
 
     def margins(self, p, q):
         """Room that the look needs around the word: left, right, above and below."""
@@ -109,6 +113,49 @@ def break_glass(p, shatter):
     return p["glass"]
 
 
+def spread(values, ink, cost, follow):
+    """Carry the smallest values along the ink, adding ``cost`` for each pixel travelled."""
+    while True:
+        before = values.clone()
+        for _ in range(64):
+            follow(*ink.shape, values, ink, *ink.shape, cost)
+        if torch.equal(values, before):
+            return values
+
+
+def trace_strokes(p, follow):
+    """Find when a pen passes by each point of a word, from 0 to 1, once.
+
+    The pen reaches the left end of each stroke as it advances, and from there the ink flows along the letters. The
+    times come with the part of them that the edge of the fresh ink takes.
+    """
+    if "strokes" not in p:
+        size = [max(2, round(p[key] * STROKE_DENSITY)) for key in ("height", "width")]
+        ink = F.interpolate(p["img"][None], size, mode="area")[0, 0].gt(0.2).float().contiguous()
+        columns = torch.arange(size[1], device=DEVICE, dtype=torch.float32).repeat(size[0], 1)
+        ends = spread(columns.clone(), ink, 0.0, follow)
+        path = spread(torch.where(columns - ends < 1, 0.0, 1e6), ink, 1.0, follow)
+        times = ends + STROKE_DELAY * path
+        first, last = times[ink > 0].aminmax()
+        times = torch.where(ink > 0, (times - first) / (last - first).clamp(min=1), 2.0)
+        for _ in range(6):
+            times = torch.where(times < 2, times, -F.max_pool2d(-times[None], 3, 1, 1)[0])
+        p["strokes"] = times.clamp(max=1).contiguous(), STROKE_EDGE * STROKE_DENSITY / max(float(last - first), 1.0)
+    return p["strokes"]
+
+
+def grains(p):
+    """Points of ink that fly away, with two random numbers each, and the ink that each one carries."""
+    if "grains" not in p:
+        ys, xs = (p["img"][0] > 0.5).nonzero().unbind(1)
+        g = random(p, 3)
+        n = min(len(xs), 9000)
+        k = torch.randperm(len(xs), generator=g)[:n].to(DEVICE)
+        r = torch.rand(4, n, generator=g).to(DEVICE)
+        p["grains"] = torch.stack(((xs[k] + r[0]) / frame.density, (ys[k] + r[1]) / frame.density, r[2], r[3])), min(len(xs) / n / frame.density**2, 2.6)
+    return p["grains"]
+
+
 class Ink(Look):
     """A word that no look tears apart."""
 
@@ -116,6 +163,12 @@ class Ink(Look):
 
     def values(self, p, q, patch):
         return 1.0, *image(p)
+
+
+class Cover(Look):
+    """The word hidden, from below, behind the lower edge of its place."""
+
+    key, stages = "cover", ("bend",)
 
 
 class Ripple(Look):
@@ -250,12 +303,13 @@ class Bars(Look):
 
 
 class Write(Look):
-    """The word written up to a fraction of its width."""
+    """The part of the strokes of the word, from one moment of the pen to another, with the ink still wet at the tip."""
 
-    key, stages, neutral, plain = "write", ("tint",), 9.0, True
+    key, stages, neutral = "write", ("tint",), (0.0, 1.0)
 
-    def active(self, q):
-        return q["write"] < 1.12
+    def values(self, p, q, patch):
+        strokes, edge = trace_strokes(p, self.kernels["follow"])
+        return *map(float, q["write"]), strokes, *strokes.shape, edge
 
 
 class Burn(Look):
@@ -300,9 +354,6 @@ class Shine(Look):
 
     key, stages, neutral = "shine", ("tint",), None
 
-    def active(self, q):
-        return q["shine"] is not None
-
 
 class Dust(Look):
     """The word turning, from left to right, into dust that the wind carries away."""
@@ -312,26 +363,34 @@ class Dust(Look):
     def margins(self, p, q):
         return 40, 400 * math.sqrt(p["unit"]), 130 * p["unit"], 60 * p["unit"]
 
-    def points(self, p):
-        """Points of ink that become dust, with two random numbers each, and the ink that each one carries."""
-        if "points" not in p:
-            ys, xs = (p["img"][0] > 0.5).nonzero().unbind(1)
-            g = random(p, 3)
-            n = min(len(xs), 9000)
-            k = torch.randperm(len(xs), generator=g)[:n].to(DEVICE)
-            r = torch.rand(4, n, generator=g).to(DEVICE)
-            p["points"] = torch.stack(((xs[k] + r[0]) / frame.density, (ys[k] + r[1]) / frame.density, r[2], r[3])), min(len(xs) / n / frame.density**2, 2.6)
-        return p["points"]
-
     def values(self, p, q, patch):
         amount, rot = q["dust"] * 1.62 - 0.06, math.radians(patch.rot)
-        points, weight = self.points(p)
+        points, weight = grains(p)
         canvas = torch.zeros_like(patch.ink)
         self.kernels["fly"].scatter(
             points.shape[1], canvas, p["measures"], self.n1, self.n3, points, points.shape[1], *canvas.shape, amount, weight,
             patch.left, patch.top, math.cos(rot), math.sin(rot), float(q["sx"]), float(q["sy"]),
         )
         return amount, gaussian_blur(canvas[None], 0.55, 0.55)
+
+
+class Blast(Look):
+    """The word blown into incandescent sparks that fly away from its centre and cool down."""
+
+    key, stages = "blast", ("tint",)
+
+    def margins(self, p, q):
+        return (40 + 500 * math.sqrt(p["unit"]) * (1 - (1 - q["blast"]) ** 3),) * 4
+
+    def values(self, p, q, patch):
+        rot = math.radians(patch.rot)
+        points, weight = grains(p)
+        canvas = torch.zeros_like(patch.ink)
+        self.kernels["blast"].scatter(
+            points.shape[1], canvas, p["measures"], points, points.shape[1], *canvas.shape, float(q["blast"]), weight,
+            patch.left, patch.top, math.cos(rot), math.sin(rot), float(q["sx"]), float(q["sy"]),
+        )
+        return float(q["blast"]), gaussian_blur(canvas[None], 0.6, 0.6) + 0.5 * gaussian_blur(canvas[None], 2.6, 2.6)
 
 
 class Stain(Look):
@@ -344,5 +403,5 @@ class Stain(Look):
 
 
 LOOKS = (
-    Ripple, Wave, Drip, Cut, Open, Crack, Claw, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Strike, Shine, Dust, Stain,
+    Cover, Ripple, Wave, Drip, Cut, Open, Crack, Claw, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Strike, Shine, Dust, Blast, Stain,
 )

@@ -1,6 +1,7 @@
 """Write a first script automatically: sections, rows, typefaces, entrances and exits."""
 
 import re
+from collections import Counter
 
 from .errors import LyriclyError
 from .script import SECTIONS, normalize, parse_lyrics
@@ -10,23 +11,23 @@ MOST_ROWS = 4
 KICK_WEIGHT = 0.12
 STYLES = {
     "SOFT": {
-        "in": ("write", "mist", "phrase", "emerge", "mist", "phrase"),
-        "out": ("mist", "water", "mist", "hollow", "dust"),
+        "in": ("write", "mist", "drift", "hollow", "phrase", "water", "write/mist", "dust", "emerge", "threads"),
+        "out": ("mist", "dust", "write", "water", "drift", "hollow", "ink", "threads", "mist/drift"),
         "font": ("alexbrush", "cormorant", "caslon", "allura/cormorant", "parisienne/cormorant", "caslon"),
     },
     "NORMAL": {
-        "in": ("phrase", "slide", "mist", "pop"),
-        "out": ("fall", "mist", "water", "ash", "threads"),
+        "in": ("rise", "phrase", "slide", "turn", "mist", "pop", "roll", "water", "slide/rise"),
+        "out": ("sink", "fall", "slide", "threads", "roll", "mist", "turn", "ash"),
         "font": ("caslon", "lora/cormorant", "cormorant/allura", "playfair/lora", "greatvibes/cormorant"),
     },
     "INTENSE": {
-        "in": ("slam", "gust", "charge"),
-        "out": ("wind", "glass", "ash", "wind", "threads"),
+        "in": ("slam", "whip", "flash", "gust", "glass", "charge", "flash/slam"),
+        "out": ("burst", "wind", "glass", "whip", "ash", "burst/whip", "erupt", "implode"),
         "font": ("playfair", "bodoni", "playfair/bodoni", "bodoni/playfair"),
     },
     "VERY INTENSE": {
-        "in": ("slam", "gust", "erupt", "charge"),
-        "out": ("ash", "wind", "glass", "dust"),
+        "in": ("flash", "quake", "slam", "erupt", "ash", "whip", "charge"),
+        "out": ("burst", "glass", "erupt/burst", "implode", "burst", "ash"),
         "font": ("playfair-black", "bodoni-black", "bodoni-black/playfair-black"),
     },
 }
@@ -87,23 +88,30 @@ def classify_stanzas(verses, timing, energy, kicks, fps=60):
 
 
 def write_script(lyrics, timing, energy, kicks):
-    """Return the text of a complete script for the given lyrics."""
+    """Return the text of a complete script for the given lyrics.
+
+    Each section goes through its own entrances and exits, in lists of different lengths so that the pairs change.
+    """
     verses = parse_lyrics(lyrics)
     words = [[word["text"] for word in verse["words"]] for verse in verses]
     if words != [[word["text"] for word in verse["words"]] for verse in timing["verses"]]:
         raise LyriclyError("lyrics.txt has changed since it was timed; run 'lyricly analyze' again with --force")
-    lines, section, stanza = [], None, None
+    lines, section, stanza, uses = [], None, None, Counter()
     for k, (verse, name) in enumerate(zip(verses, classify_stanzas(verses, timing, energy, kicks))):
         if stanza is not None and verse["stanza"] != stanza:
             lines.append("")
         if name != section:
             lines.append(f"[{name}]")
         section, stanza = name, verse["stanza"]
-        lines.append(_write_verse(k, words[k], STYLES[name]))
+        style = STYLES[name]
+        fonts, entrances, exits = style["font"], style["in"], style["out"]
+        choice = f"@in:{entrances[uses[name] % len(entrances)]} @font:{fonts[k % len(fonts)]} @out:{exits[uses[name] % len(exits)]}"
+        lines.append(f"{choice} {_write_rows(words[k])}")
+        uses[name] += 1
     return "\n".join(lines) + "\n"
 
 
-def _write_verse(k, words, style):
+def _write_rows(words):
     breaks = split_rows(words)
     middle = min(breaks, key=lambda j: abs(sum(map(len, words[:j])) - sum(map(len, words[j:]))), default=None)
     text = ""
@@ -111,5 +119,4 @@ def _write_verse(k, words, style):
         if j:
             text += " / " if j == middle else " | " if j in breaks else " "
         text += word
-    choice = {key: style[key][k % len(style[key])] for key in ("in", "font", "out")}
-    return f"@in:{choice['in']} @font:{choice['font']} @out:{choice['out']} {text}"
+    return text

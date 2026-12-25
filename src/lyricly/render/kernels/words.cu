@@ -1,13 +1,13 @@
 extern "C" __global__ void letter(
     float* output, Image ink, int ink_rows, int ink_columns, int rows, int columns, int first_row, int first_column,
-    double center_x, double center_y, double cosine, double sine, double skew, double scale_x, double scale_y, double middle, double axis, double write_tip
+    double center_x, double center_y, double cosine, double sine, double skew, double scale_x, double scale_y, double middle, double axis
 ) {
     PIXEL(rows, columns)
     float ex = (column + first_column + 0.5f) / DENSITY - (float)center_x, ey = (row + first_row + 0.5f) / DENSITY - (float)center_y;
-    float x = ex * (float)cosine + ey * (float)sine, y = ey * (float)cosine - ex * (float)sine, tip = write_tip;
+    float x = ex * (float)cosine + ey * (float)sine, y = ey * (float)cosine - ex * (float)sine;
     x = (x + (float)skew * y) / (float)scale_x + (float)middle;
     y = y / (float)scale_y + (float)axis;
-    output[index] = sample_ink(ink, ink_rows, ink_columns, x * DENSITY, y * DENSITY) * smoothstep(tip + 10, tip - 26, x - 0.22f * (y - (float)axis));
+    output[index] = sample_ink(ink, ink_rows, ink_columns, x * DENSITY, y * DENSITY);
 }
 
 extern "C" __global__ void paint(
