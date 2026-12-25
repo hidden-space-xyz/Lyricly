@@ -1,18 +1,18 @@
 [SOFT]
-I had a dream, which was not all a dream.
-The bright sun was extinguish'd, and the stars
+I had a dream, which was not all a dream.<script,shine>
+The bright sun was extinguish'd, and the stars<accent,shine>
 
 [NORMAL]
-Did wander darkling in the eternal space,
-Rayless, and pathless, and the icy earth
+Did wander darkling<accent,blackout> in the eternal space,
+Rayless, and pathless, and the icy<ice,freeze> earth
 
 [INTENSE]
-Swung blind and blackening in the moonless air;
+Swung blind<accent,blackout> and blackening in the moonless air;
 Morn came and went—and came, and brought no day,
 
 [VERY INTENSE]
-And men forgot their passions in the dread
-Of this their desolation; and all hearts
+And men forgot their passions in the dread<shout>
+Of this their desolation; and all hearts<accent,heartbeat>
 
 [SOFT]
-Were chill'd into a selfish prayer for light.
+Were chill'd into a selfish prayer for light.<accent,shine>

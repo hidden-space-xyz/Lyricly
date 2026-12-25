@@ -42,7 +42,7 @@ def match_words(lyrics, heard):
 def align(verses, heard):
     """Time the lyrics from the transcription, spreading the words it missed between their neighbours."""
     heard = [word for word in heard if normalize(word["text"])]
-    words = [{"text": text} for verse in verses for text in verse["words"]]
+    words = [{"text": word["text"]} for verse in verses for word in verse["words"]]
     matches = match_words([normalize(word["text"]) for word in words], [normalize(word["text"]) for word in heard])
     if len(matches) < 0.3 * len(words):
         raise LyriclyError(f"only {len(matches)} of the {len(words)} words of the lyrics were heard in the song; check the lyrics and the language")

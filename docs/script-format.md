@@ -1,10 +1,12 @@
 # Script format
 
-`input/script.txt` decides how every verse is shown. `lyricly script` writes a first version, and `words`, `stills`, `preview` and `render` read it. It has one verse per line and one line per verse of `lyrics.txt`, with exactly the same words. Blank lines are ignored.
+Two files decide how the lyrics are shown: `input/script.txt` describes the verses, and the [word tags](#word-tags) of `input/lyrics.txt` give a style or an effect to single words. `words`, `stills`, `preview` and `render` read both.
+
+`lyricly script` writes a first version of `script.txt`. It has one verse per line and one line per verse of `lyrics.txt`, with exactly the same words but without their tags. Blank lines are ignored.
 
 ```text
 [INTENSE]
-@in:gust @font:playfair @out:glass Every window<shout,shatter> | in the house / fell into | the cold<ice,freeze> sea
+@in:gust @font:playfair @out:glass Every window | in the house / fell into | the cold sea
 ```
 
 ## Sections
@@ -37,7 +39,15 @@ They go before the words, in any order, and are all optional.
 
 ## Word tags
 
-Tags go in angle brackets right after a word, separated by commas. A word takes one style and one effect.
+Tags go in `lyrics.txt`, in angle brackets right after a word and its punctuation, separated by commas and without spaces:
+
+```text
+Every window<shout,shatter> in the house fell into the cold<ice,freeze> sea
+```
+
+A word takes one style, one effect or both. Each tag changes only the word that carries it, not its repetitions, and a word without tags has no style and no effect.
+
+Tags can be added, changed or removed at any time: the next `stills`, `preview` or `render` uses them, without running `analyze` or `script` again.
 
 ### Styles
 
@@ -104,6 +114,6 @@ Tags go in angle brackets right after a word, separated by commas. A word takes 
 
 ## Changing the lyrics
 
-The words of the script must match `timing.json`. After changing `lyrics.txt`, run `lyricly analyze --force`, which repeats the whole analysis, and then either edit the script or replace it with `lyricly script --force`.
+The words of the script must match `lyrics.txt` and `timing.json`. After changing the words of `lyrics.txt`, and not only their tags, run `lyricly analyze --force`, which repeats the whole analysis, and then either edit the script or replace it with `lyricly script --force`.
 
 To correct the time of a word, edit its `start` and `end`, in seconds, in `timing.json`.

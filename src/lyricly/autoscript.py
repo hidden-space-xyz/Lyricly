@@ -1,4 +1,4 @@
-"""Write a first script automatically: sections, rows, typefaces, entrances, exits and word effects."""
+"""Write a first script automatically: sections, rows, typefaces, entrances and exits."""
 
 import re
 
@@ -13,53 +13,23 @@ STYLES = {
         "in": ("write", "mist", "phrase", "emerge", "mist", "phrase"),
         "out": ("mist", "water", "mist", "hollow", "dust"),
         "font": ("alexbrush", "cormorant", "caslon", "allura/cormorant", "parisienne/cormorant", "caslon"),
-        "highlight": (("script", "shine"), ("accent", None), ("script", "ripple"), ("script", None)),
     },
     "NORMAL": {
         "in": ("phrase", "slide", "mist", "pop"),
         "out": ("fall", "mist", "water", "ash", "threads"),
         "font": ("caslon", "lora/cormorant", "cormorant/allura", "playfair/lora", "greatvibes/cormorant"),
-        "highlight": (("accent", "shine"), ("script", "wave"), ("accent", None), ("script", "grow")),
     },
     "INTENSE": {
         "in": ("slam", "gust", "charge"),
         "out": ("wind", "glass", "ash", "wind", "threads"),
         "font": ("playfair", "bodoni", "playfair/bodoni", "bodoni/playfair"),
-        "highlight": (("shout", None), ("accent", "tremble"), ("shout", "shine"), ("accent", "ember")),
     },
     "VERY INTENSE": {
         "in": ("slam", "gust", "erupt", "charge"),
         "out": ("ash", "wind", "glass", "dust"),
         "font": ("playfair-black", "bodoni-black", "bodoni-black/playfair-black"),
-        "highlight": (("shout", "tremble"), ("accent", "ember"), ("shout", "crack"), ("shout", None)),
     },
 }
-MEANINGS = {
-    "en": {
-        "shatter": ("break", "broke", "shatter"), "burn": ("burn", "blaze"), "ember": ("fire", "flame", "ember"), "freeze": ("cold", "freez", "frozen", "ice", "icy", "winter"),
-        "heartbeat": ("heart", "pulse"), "fall": ("falling", "fell"), "shine": ("shine", "shining", "bright", "gold", "star", "light"), "wave": ("wave", "sea", "ocean"),
-        "ripple": ("water", "river"), "drip": ("tear", "rain", "blood"), "tremble": ("trembl", "fear", "afraid", "shak"), "echo": ("echo", "again"), "dust": ("dust", "vanish"),
-        "blackout": ("dark", "blind"), "sink": ("sink", "drown", "sank"), "recede": ("distance", "distant", "faraway"), "strike": ("never", "nothing"), "evaporate": ("smoke", "fade"),
-        "hide": ("hide", "hidden"), "bars": ("prison", "cage"), "crack": ("crack", "scar"), "spin": ("spin", "turning"), "grow": ("grow",), "lift": ("rise", "rising", "fly"),
-    },
-    "es": {
-        "shatter": ("romp", "rompi", "roto", "rota"), "burn": ("quem", "ardi", "arde"), "ember": ("fuego", "llama", "brasa"), "freeze": ("frio", "fria", "hielo", "invierno", "congel"),
-        "heartbeat": ("corazon", "latid"), "fall": ("caer", "caigo", "caen"), "shine": ("brill", "luz", "estrella", "oro"), "wave": ("ola", "olas", "mar", "oceano"),
-        "ripple": ("agua", "rio"), "drip": ("lagrima", "lluvia", "sangr"), "tremble": ("tiembl", "tembl", "miedo"), "echo": ("eco", "ecos"), "dust": ("polvo", "desaparec"),
-        "blackout": ("oscur", "ciego", "ciega"), "sink": ("hund", "ahog"), "recede": ("lejos", "lejan", "distancia"), "strike": ("nunca", "jamas"), "evaporate": ("humo", "desvanec"),
-        "hide": ("escond", "ocult"), "bars": ("prision", "jaula", "carcel"), "crack": ("grieta", "cicatri"), "spin": ("girar", "giro"), "grow": ("crec",), "lift": ("subir", "volar", "vuelo"),
-    },
-}
-WHOLE_WORD_LENGTH = 3
-
-
-def find_meaning(word, language):
-    """Return the effect that illustrates ``word``, if its language has a vocabulary for it."""
-    word = normalize(word)
-    for effect, stems in MEANINGS.get(language, {}).items():
-        if any(word == stem or (len(stem) > WHOLE_WORD_LENGTH and word.startswith(stem)) for stem in stems):
-            return effect
-    return None
 
 
 def split_rows(words):
@@ -119,7 +89,8 @@ def classify_stanzas(verses, timing, energy, kicks, fps=60):
 def write_script(lyrics, timing, energy, kicks):
     """Return the text of a complete script for the given lyrics."""
     verses = parse_lyrics(lyrics)
-    if [verse["words"] for verse in verses] != [[word["text"] for word in verse["words"]] for verse in timing["verses"]]:
+    words = [[word["text"] for word in verse["words"]] for verse in verses]
+    if words != [[word["text"] for word in verse["words"]] for verse in timing["verses"]]:
         raise LyriclyError("lyrics.txt has changed since it was timed; run 'lyricly analyze' again with --force")
     lines, section, stanza = [], None, None
     for k, (verse, name) in enumerate(zip(verses, classify_stanzas(verses, timing, energy, kicks))):
@@ -128,26 +99,17 @@ def write_script(lyrics, timing, energy, kicks):
         if name != section:
             lines.append(f"[{name}]")
         section, stanza = name, verse["stanza"]
-        lines.append(_write_verse(k, verse["words"], STYLES[name], timing.get("language")))
+        lines.append(_write_verse(k, words[k], STYLES[name]))
     return "\n".join(lines) + "\n"
 
 
-def _write_verse(k, words, style, language):
-    tags = {}
-    for j, word in enumerate(words):
-        effect = find_meaning(word, language)
-        if effect:
-            tags = {j: f"<{'ice' if effect == 'freeze' else 'accent'},{effect}>"}
-    if not tags and k % 2 == 0:
-        kind, effect = style["highlight"][k // 2 % len(style["highlight"])]
-        longest = max(range(len(words)), key=lambda j: (len(normalize(words[j])) > 4, j))
-        tags = {longest: f"<{kind},{effect}>" if effect else f"<{kind}>"}
+def _write_verse(k, words, style):
     breaks = split_rows(words)
     middle = min(breaks, key=lambda j: abs(sum(map(len, words[:j])) - sum(map(len, words[j:]))), default=None)
     text = ""
     for j, word in enumerate(words):
         if j:
             text += " / " if j == middle else " | " if j in breaks else " "
-        text += word + tags.get(j, "")
+        text += word
     choice = {key: style[key][k % len(style[key])] for key in ("in", "font", "out")}
     return f"@in:{choice['in']} @font:{choice['font']} @out:{choice['out']} {text}"

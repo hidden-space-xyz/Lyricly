@@ -5,6 +5,8 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
                                      │
                                 autoscript ──▶ script.txt ◀── edited by hand
                                                    │
+                                                   │◀── word tags of lyrics.txt
+                                                   │
                                    text (masks, layout)
                                                    │
                        timeline ──────────▶ render ──▶ video
@@ -14,7 +16,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | --- | --- |
 | `cli.py` | Commands |
 | `project.py` | Paths and settings of a song folder |
-| `script.py` | Reads the lyrics and the script, and merges them with the timing |
+| `script.py` | Reads the lyrics with their word tags and the script, and merges them with the timing |
 | `autoscript.py` | Writes a first script |
 | `timeline.py` | Curves and events along the song |
 | `ffmpeg.py` | Audio conversion, encoding and joining |

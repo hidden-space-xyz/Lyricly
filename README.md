@@ -18,7 +18,7 @@
 **Lyricly turns a song and its lyrics into a cinematic lyric video, rendered on your own GPU.**
 
 Give it an audio file and a text file. It finds when each word is sung, writes a script that decides how the words
-enter, move and leave, and renders a video of up to 4K at 60 fps: a total eclipse over a lake whose light, weather and
+enter and leave, and renders a video of up to 4K at 60 fps: a total eclipse over a lake whose light, weather and
 water follow the intensity of the song.
 
 <p align="center">
@@ -28,9 +28,9 @@ water follow the intensity of the song.
 ## Features
 
 - **Word by word** — Demucs isolates the voice, Whisper transcribes it and the real lyrics are aligned to it
-- **Automatic script** — Typefaces, rows, entrances, exits and word effects are chosen for you, in a text file you can edit
+- **Automatic script** — Typefaces, rows, entrances and exits are chosen for you, in a text file you can edit
 - **A scene that reacts** — Waves, wind, fire, clouds and colour follow the sections of the song; drums, bass and voice move the light and the camera
-- **Words in the scene** — The corona lights them, the water reflects them, and they can burn, shatter, freeze, drip or turn to dust
+- **Words in the scene** — The corona lights them, the water reflects them, and a tag in the lyrics makes them burn, shatter, freeze, drip or turn to dust
 - **Procedural picture** — Everything except the silhouettes of the reeds is computed on the GPU, with no stock footage and no image generator
 - **Free and open source** — Forever
 
@@ -81,6 +81,14 @@ Second verse of the song
 First verse of the chorus
 ```
 
+No word has an effect unless you ask for it, with tags right after the word. Here only the second "cold" turns blue
+and freezes over:
+
+```text
+The cold wind blew all night
+And left me in the cold<ice,freeze>
+```
+
 `make` runs every stage in a row. Add `--resolution`, `--fps` or `--preset` to choose the
 [size, frame rate and codec](docs/configuration.md#video-options) of the video. To refine the result, run them one by one:
 
@@ -95,16 +103,15 @@ First verse of the chorus
 A verse of the script looks like this:
 
 ```text
-@in:gust @font:playfair @out:glass Every window<shout,shatter> | in the house / fell into | the cold<ice,freeze> sea
+@in:gust @font:playfair @out:glass Every window | in the house / fell into | the cold sea
 ```
 
-[docs/script-format.md](docs/script-format.md) describes the directives, the typefaces and the 49 word effects, and
+[docs/script-format.md](docs/script-format.md) describes the directives, the typefaces, the word tags and their 49 effects, and
 [docs/configuration.md](docs/configuration.md) the settings, curves and events of each song.
 
 > [!NOTE]
 > - There is one visual theme, the eclipse, always in 16:9.
-> - The included typefaces are only sure to cover the Latin alphabet, and the automatic effects that depend on the
->   meaning of a word only know English and Spanish.
+> - The included typefaces are only sure to cover the Latin alphabet.
 > - Choirs, heavy vocal effects and very fast delivery may need corrections in `input/timing.json`.
 
 ## Technology

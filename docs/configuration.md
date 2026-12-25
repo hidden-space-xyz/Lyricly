@@ -8,7 +8,7 @@ Each song has a folder named after its title, such as `songs/My Song`, with an `
 | --- | --- |
 | `input/song.toml` | Settings |
 | `input/song.wav` | The song, in any format that FFmpeg and libsndfile can read, such as WAV, FLAC or MP3 |
-| `input/lyrics.txt` | Plain lyrics |
+| `input/lyrics.txt` | Lyrics, with the [tags](script-format.md#word-tags) of the words that have a style or an effect |
 | `input/timing.json` | Start and end of each word, in seconds |
 | `input/script.txt` | How each verse is shown |
 | `output/<project>.mp4` | The video |
