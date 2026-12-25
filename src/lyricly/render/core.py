@@ -14,7 +14,7 @@ from PIL import Image
 
 from ..geometry import CX, FOCAL, frame, WATERLINE
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = "cuda"
 
 
 def smoothstep(a, b, x):
@@ -206,14 +206,6 @@ def cells3d(seed, cells, n=128):
 def wrap3d(v):
     """Repeat the first slice of a volume at the end so that it tiles when interpolated."""
     return F.pad(v[None], (0, 1, 0, 1, 0, 1), mode="circular") if v.dim() == 4 else F.pad(v[None, None], (0, 1, 0, 1, 0, 1), mode="circular")
-
-
-def sample_noise3d(vol, x, y, z):
-    """Read a tileable volume at coordinates measured in tiles."""
-    n = vol.shape[-1] - 1
-    m = torch.stack((torch.remainder(x, 1.0), torch.remainder(y, 1.0), torch.remainder(z, 1.0)), -1)
-    m = m * (2.0 * n / (n + 1)) - 1.0 + 1.0 / (n + 1)
-    return F.grid_sample(vol, m.view(1, 1, 1, -1, 3), mode="bilinear", padding_mode="border", align_corners=False).view(vol.shape[1], *x.shape)
 
 
 def lightning_bolt(seed, x0, x1):

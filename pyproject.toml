@@ -14,7 +14,7 @@ dependencies = [
     "numpy>=1.26",
     "pillow>=11.3",
     "soundfile>=0.12",
-    "torch>=2.4",
+    "torch>=2.14",
 ]
 dynamic = ["version"]
 
@@ -34,4 +34,4 @@ version = { attr = "lyricly.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-lyricly = ["assets/fonts/*", "assets/reeds/*"]
+lyricly = ["assets/fonts/*", "assets/reeds/*", "render/kernels/*.cu"]

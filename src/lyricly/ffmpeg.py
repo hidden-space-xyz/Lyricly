@@ -44,23 +44,10 @@ def run(*arguments, **options):
         raise LyriclyError(f"FFmpeg failed: {result.stderr.decode(errors='replace').strip()}")
 
 
-@lru_cache(maxsize=None)
-def has_encoder(name):
-    """Check that FFmpeg, the driver and the graphics card can use an encoder."""
-    probe = [ffmpeg_path(), "-v", "error", "-f", "lavfi", "-i", "color=size=320x240:rate=60:duration=0.1", "-c:v", name, "-f", "null", "-"]
-    return subprocess.run(probe, stderr=subprocess.DEVNULL).returncode == 0
-
-
 def video_codec(preset=DEFAULT_PRESET):
-    """Return the settings of a preset for NVENC; ``h264`` falls back to x264 when the graphics card does not offer it."""
-    encoder = PRESETS[preset][0]
+    """Return the settings of a preset for NVENC."""
     peak = round(40 * frame.density**2)
-    rate = ["-maxrate", f"{peak}M", "-bufsize", f"{2 * peak}M", "-g", str(2 * frame.fps)]
-    if has_encoder(encoder):
-        return ["-c:v", *PRESETS[preset], *NVENC, *rate]
-    if preset == "h264":
-        return ["-c:v", "libx264", "-preset", "slow", "-crf", "18", "-profile:v", "high", *rate]
-    raise LyriclyError(f"{encoder} is not available with this graphics card, driver or FFmpeg; use --preset h264")
+    return ["-c:v", *PRESETS[preset], *NVENC, "-maxrate", f"{peak}M", "-bufsize", f"{2 * peak}M", "-g", str(2 * frame.fps)]
 
 
 def open_encoder(output, audio=None, start=0.0, duration=None, preset=DEFAULT_PRESET):

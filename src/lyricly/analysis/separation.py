@@ -22,9 +22,8 @@ def separate(project):
     model = get_model("htdemucs_ft")
     wave = torch.from_numpy(samples.T).contiguous()
     mean, deviation = wave.mean(), wave.std().clamp(min=1e-8)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
     with torch.no_grad():
-        sources = apply_model(model, ((wave - mean) / deviation)[None], device=device, split=True, overlap=0.25, shifts=1)[0]
+        sources = apply_model(model, ((wave - mean) / deviation)[None], device="cuda", split=True, overlap=0.25, shifts=1)[0]
     sources = sources * deviation + mean
     for name in ("vocals", "drums"):
         track = sources[model.sources.index(name)]

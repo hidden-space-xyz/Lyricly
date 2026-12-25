@@ -6,7 +6,8 @@ import torch
 import torch.nn.functional as F
 
 from ..geometry import CX, FOCAL, frame, W, WATERLINE
-from .core import cells3d, color, DEVICE, gaussian_blur, mix, noise3d, sample_noise, sample_noise3d, smoothstep_t, splat, wrap3d
+from .core import cells3d, color, DEVICE, gaussian_blur, mix, noise3d, sample_noise, splat, wrap3d
+from .kernels import Kernel
 
 CLOUD_BASE, CLOUD_TOP = 1500.0, 2900.0
 GRID_STEP = 3
@@ -100,51 +101,17 @@ class Sky:
         self.cloud_shape = wrap3d(cloud_shape)
         d = 0.55 * cells3d(4, 6, 96) + 0.30 * cells3d(5, 13, 96) + 0.15 * cells3d(6, 25, 96)
         self.cloud_detail = wrap3d((d - d.min()) / (d.max() - d.min()))
+        self.march_kernel = Kernel(
+            "clouds", "march", CX=CX, FOCAL=FOCAL, GRID_STEP=GRID_STEP, CLOUD_BASE=CLOUD_BASE, CLOUD_TOP=CLOUD_TOP,
+            SHAPE_SIZE=self.cloud_shape.shape[-1] - 1, DETAIL_SIZE=self.cloud_detail.shape[-1] - 1,
+        )
 
-    def density(self, x, y, z, coverage, wind, fine=True):
-        """Density of the clouds at the given points in metres."""
-        hf = (y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE)
-        profile = smoothstep_t(0.0, 0.16, hf) * smoothstep_t(1.0, 0.42, hf)
-        xs = x - wind
-        weather = sample_noise(self.n1, (xs / 52000).view(1, -1), (z / 52000).view(1, -1)).view(x.shape)
-        local_coverage = (coverage + 0.16 * weather).clamp(0.02, 0.98)
-        if fine:
-            q = sample_noise3d(self.cloud_shape, xs / 4300 + 0.37, y / 4300 + 0.11, z / 4300 + 0.7)[0] - 0.35
-            xs, y, z = xs + 1250 * q, y + 330 * q, z - 900 * q
-        b = sample_noise3d(self.cloud_shape, xs / 15500, y / 6400 + wind * 0.000004, z / 9800)[0] * profile
-        d = ((b - (1 - local_coverage)) / local_coverage).clamp(0, 1)
-        if fine:
-            e = 0.64 * sample_noise3d(self.cloud_detail, xs / 3100 + wind * 0.00002, y / 1600, z / 2100)[0]
-            e = e + 0.36 * sample_noise3d(self.cloud_detail, xs / 900 - wind * 0.00003, y / 560, z / 640 + 0.3)[0]
-            border = 0.80 * (1 - e)
-            d = ((d - border * (1 - d)) / (1 - border * (1 - d)).clamp(min=0.05)).clamp(0, 1)
-        return d
-
-    def march(self, start, stop, coverage, wind, steps=36):
+    def march(self, start, stop, coverage, wind):
         """March through the cloud layer for a band of rows and return light, ambient light and transmittance."""
-        h = (torch.arange(start, stop, device=DEVICE, dtype=torch.float32) + 0.5) * GRID_STEP
-        x = (torch.arange(W // GRID_STEP + 2, device=DEVICE, dtype=torch.float32) + 0.5) * GRID_STEP - CX - GRID_STEP
-        hh, xx = torch.meshgrid(h, x, indexing="ij")
-        ray_length = torch.sqrt((xx / FOCAL) ** 2 + 1)
-        dx, dy, dz = xx / FOCAL / ray_length, torch.sin(hh / FOCAL) / ray_length, torch.cos(hh / FOCAL) / ray_length
-        t0 = CLOUD_BASE / dy
-        span = ((CLOUD_TOP - CLOUD_BASE) / dy).clamp(max=9000)
-        far = torch.exp(-((t0 / 34000) ** 2))
-        ds = span / steps
-        random = torch.frac(torch.sin(xx * 12.9898 + hh * 78.233) * 43758.5453)
-        k = torch.arange(steps, device=DEVICE, dtype=torch.float32)[:, None, None]
-        s = t0 + ds * (k + 0.25 + 0.5 * random)
-        px, py, pz = dx * s, dy * s, dz * s
-        d = self.density(px, py, pz, coverage, wind) * far
-        tau = 0.0
-        for length, a in ((180.0, 180.0), (520.0, 340.0), (1150.0, 630.0)):
-            tau = tau + a * self.density(px, py + length * 0.10, pz + length, coverage, wind, False)
-        transmit = torch.exp(-d * 0.0064 * ds)
-        transmittance = torch.cumprod(transmit, 0)
-        weight = torch.cat((torch.ones_like(transmittance[:1]), transmittance[:-1])) * (1 - transmit)
-        hf = ((py - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE)).clamp(0, 1)
-        lit = torch.exp(-tau * 0.0078) + 0.20 * torch.exp(-tau * 0.0013)
-        return torch.stack(((weight * lit).sum(0), (weight * (0.35 + 0.65 * hf)).sum(0), transmittance[-1]))
+        rows, columns = stop - start, W // GRID_STEP + 2
+        output = torch.empty(3, rows, columns, device=DEVICE)
+        self.march_kernel(rows, columns, output, self.n1, self.cloud_shape, self.cloud_detail, start, rows, columns, float(coverage), float(wind))
+        return output
 
     def clouds(self, n, coverage_at, drift, angles, m):
         """Interpolate the clouds between keyframes computed every few frames."""

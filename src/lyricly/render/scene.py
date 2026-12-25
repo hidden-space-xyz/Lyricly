@@ -172,7 +172,7 @@ class Scene:
         x, h = camera.x[:height], camera.h[:height]
         zenith, horizon, ambient = self.palette(t, n, p)
         stars = self.sky.stars(t, camera)
-        corona, moon, rho, ang = self.eclipse.corona(t, x, h, p)
+        corona, moon, rho = self.eclipse.corona(t, x, h, p)
         clouds = self.sky.clouds(n, lambda m: keyframes(self.curves["clouds"], m / TICKS), self.drift, self.angles, camera)
         distance = (rho - 1).abs() * DISC_RADIUS / FOCAL
         phase = 0.085 + 0.95 * torch.exp(-distance / 0.085) + 0.30 * torch.exp(-distance / 0.30)

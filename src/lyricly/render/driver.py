@@ -70,7 +70,6 @@ def render_clip(project, start, stop, output, sound, preset=ffmpeg.DEFAULT_PRESE
 
 
 def _render_parallel(project, ranges, jobs, sound, name, preset):
-    ffmpeg.video_codec(preset)
     project.segments.mkdir(parents=True, exist_ok=True)
     paths = [project.segments / f"{name}_{k:02d}.mp4" for k in range(len(ranges))]
 

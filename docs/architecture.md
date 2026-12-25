@@ -47,6 +47,8 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 
 Positions and lengths are measured in units of a 1920x1080 frame. `frame.density` in `geometry.py` says how many pixels each unit takes, and `pixel_centers`, `sample_image`, `gaussian_blur` and `splat` in `core.py` apply it, so new drawing code should go through them.
 
+The clouds, the corona and the water are CUDA kernels in `render/kernels/`, one per `.cu` file. PyTorch compiles them with NVRTC when a scene is created, with the constants that Python passes as macros, so the CUDA toolkit is not needed. One kernel replaces hundreds of small PyTorch operations, whose launches cost more than their work.
+
 A frame depends only on its time, except for the film grain. That is what allows `driver.py` to render segments in separate processes and join them without visible seams.
 
 ## Adding a word effect

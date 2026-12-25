@@ -110,7 +110,7 @@ The three presets encode with NVENC and are set to a similar quality:
 | `h265` | H.265 (HEVC) | `cq 21` | Devices that play H.265 but not AV1 |
 | `av1` | AV1 | `cq 26` | The smallest file |
 
-`h264` falls back to x264 when NVENC is not available. `h265` and `av1` need a graphics card that can encode them; for AV1, a GeForce RTX 40 or later.
+All of them need NVENC, which every GeForce RTX 40 or later includes.
 
 ## Performance
 

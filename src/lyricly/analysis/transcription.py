@@ -23,8 +23,7 @@ def load_model():
         raise LyriclyError("faster-whisper is not installed; run: pip install \"lyricly[analysis]\"") from error
     local = Path(".tools/whisper-large-v3")
     name = os.environ.get("LYRICLY_WHISPER") or (str(local) if local.is_dir() else "large-v3")
-    cuda = torch.cuda.is_available()
-    return WhisperModel(name, device="cuda" if cuda else "cpu", compute_type="float16" if cuda else "int8")
+    return WhisperModel(name, device="cuda", compute_type="float16")
 
 
 def load_vocals(project):

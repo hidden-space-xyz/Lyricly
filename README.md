@@ -37,7 +37,7 @@ water follow the intensity of the song.
 ## Getting started
 
 You need Python 3.11 or later, [FFmpeg](https://ffmpeg.org/download.html) in the `PATH` and an NVIDIA card with
-CUDA. Without the card Lyricly falls back to the processor, which is far too slow for a whole video.
+CUDA, from the GeForce RTX 40 series onwards.
 
 Install the CUDA build of PyTorch first, with the command that
 [pytorch.org](https://pytorch.org/get-started/locally/) gives for your system. Then:
@@ -112,7 +112,7 @@ A verse of the script looks like this:
 | Area     | Built with                                                                                       |
 | -------- | ------------------------------------------------------------------------------------------------ |
 | Analysis | Demucs for the voice and the drums, Whisper large-v3 through faster-whisper for the words        |
-| Picture  | PyTorch on CUDA: ray-marched clouds, a spectral ocean surface and compositing in linear light    |
+| Picture  | PyTorch and CUDA kernels: ray-marched clouds, a spectral ocean surface and compositing in linear light    |
 | Text     | Pillow, with eleven open typefaces included                                                      |
 | Video    | FFmpeg, with H.264, H.265 or AV1 from NVENC ([options](docs/configuration.md#video-options))     |
 | Design   | A frame depends only on its time, except for the grain, so segments render in separate processes |
