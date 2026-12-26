@@ -649,3 +649,16 @@ LOOK(rust_tint, double amount) {
     store(color, size, index, mix(pixel(color, size, index), crust, eaten));
     ink[index] *= 1 - 0.75f * eaten * smoothstep(0.55f, 0.80f, u) * smoothstep(0.30f, 0.12f, grain);
 }
+
+LOOK(shade_tint, double amount) {
+    PATCH
+    float side = fabsf(x - p.width / 2) / (p.width / 2 + 0.2f * p.x_height), edge = mix(1.25f, 0.06f, u), lit = smoothstep(edge + 0.20f, edge - 0.05f, side);
+    store(color, size, index, pixel(color, size, index) * mix(1.0f, mix(0.10f, 1.15f, lit), smoothstep(0.0f, 0.12f, u)));
+}
+
+LOOK(trace_tint, double amount, double strength, Image strokes, int stroke_rows, int stroke_columns) {
+    PATCH
+    float behind = u - sample_plane(strokes, stroke_rows, stroke_columns, x / p.width * stroke_columns, y / p.height * stroke_rows);
+    float head = expf(-square(behind / 0.045f)), trail = behind > 0 ? expf(-behind / 0.16f) : 0.0f;
+    store(color, size, index, pixel(color, size, index) * (1 + 0.9f * trail * (float)strength) + rgb(2.6f, 1.9f, 1.1f) * (head * (float)strength));
+}

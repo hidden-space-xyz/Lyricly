@@ -151,10 +151,11 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `echo` | repeats upwards |
 | `elude` | slips away twice |
 | `ember` | glows like an ember |
-| `endless` | repeats smaller and smaller towards the distance |
+| `endless` | drifts away while a light runs along its strokes again and again |
 | `engrave` | fills up from its outline |
 | `evaporate` | evaporates |
 | `explode` | swells and bursts, and shakes the verse |
+| `fade` | fades until it is hardly there |
 | `fall` | falls into the water |
 | `fit` | locks its pieces into place, one by one |
 | `flap` | goes through its letters like the board of a station |
@@ -165,6 +166,7 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `forget` | loses its letters here and there |
 | `freeze` | freezes over |
 | `gather` | forms out of dust |
+| `glare` | is blown out by too much light |
 | `greet` | waves like a hand |
 | `grow` | grows slightly |
 | `hammer` | swings back and strikes the verse twice |
@@ -186,6 +188,7 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `pile` | gathers copies that fall and pile up next to it |
 | `project` | casts growing images of itself ahead |
 | `push` | is pushed aside |
+| `race` | beats faster and faster |
 | `reach` | stretches towards something and falls short |
 | `recede` | moves away |
 | `resist` | starts to unravel and recovers |
@@ -198,6 +201,7 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `shed` | runs away and leaves its empty outline behind |
 | `shine` | is crossed by a gleam |
 | `shrink` | shrinks |
+| `shut` | loses the light as if a door closed on it |
 | `sign` | is signed with a pen |
 | `sink` | sinks |
 | `slope` | tilts like a slope and slips down |
@@ -217,6 +221,7 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `threads` | unravels |
 | `thunder` | is struck by lightning |
 | `tick` | turns in jumps like the hand of a clock |
+| `trace` | has a star run along its strokes, which stay lit |
 | `trap` | opens like jaws and snaps shut |
 | `tremble` | trembles |
 | `unchain` | breaks the chain that holds it and is left free |

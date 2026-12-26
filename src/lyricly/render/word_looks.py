@@ -592,6 +592,22 @@ class Alarm(Look):
         return float(q["alarm"]), gaussian_blur(patch.ink[None], 9 * p["unit"], 9 * p["unit"])
 
 
+class Shade(Look):
+    """The shadow that closes on the word from both sides."""
+
+    key, stages = "shade", ("tint",)
+
+
+class Trace(Look):
+    """A light that runs along the strokes: how far it is and its strength."""
+
+    key, stages, neutral = "trace", ("tint",), (0.0, 0.0)
+
+    def values(self, p, q, patch):
+        strokes, _ = trace_strokes(p, self.kernels["follow"])
+        return *map(float, q["trace"]), strokes, *strokes.shape
+
+
 class Rust(Look):
     """Iron that rust eats."""
 
@@ -641,6 +657,6 @@ class Stain(Look):
 
 
 LOOKS = (
-    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Floors, Flaps, Part, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Rust, Candle, Alarm,
+    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Floors, Flaps, Part, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Rust, Candle, Alarm, Shade, Trace,
     Spotlight, Strike, Shine, Forget, Snow, Bury, Chain, Circle, Stamp, Sign, Scan, Dawn, Bolt, Dust, Blast, Stain,
 )
