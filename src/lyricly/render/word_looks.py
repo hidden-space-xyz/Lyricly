@@ -601,6 +601,12 @@ class Shade(Look):
     key, stages = "shade", ("tint",)
 
 
+class Fade(Look):
+    """The word fading away as it rises from its line. It is the height at which nothing is left."""
+
+    key, stages = "fade", ("tint",)
+
+
 class Trace(Look):
     """A light that runs along the strokes: how far it is and its strength."""
 
@@ -678,6 +684,6 @@ class Stain(Look):
 
 
 LOOKS = (
-    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Floors, Flaps, Part, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Marble, Rust, Candle, Alarm, Shade, Trace,
+    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Floors, Flaps, Part, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Marble, Rust, Candle, Alarm, Shade, Fade, Trace,
     Spotlight, Strike, Shine, Forget, Snow, Bury, Chain, Circle, Stamp, Sign, Seam, Scan, Dawn, Bolt, Dust, Blast, Stain,
 )

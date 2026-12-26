@@ -694,6 +694,11 @@ LOOK(shade_tint, double amount) {
     store(color, size, index, pixel(color, size, index) * mix(1.0f, mix(0.10f, 1.15f, lit), smoothstep(0.0f, 0.12f, u)));
 }
 
+LOOK(fade_tint, double amount) {
+    PATCH
+    ink[index] *= square(saturate(1 - (p.base - y) / u));
+}
+
 LOOK(trace_tint, double amount, double strength, Image strokes, int stroke_rows, int stroke_columns) {
     PATCH
     float behind = u - sample_plane(strokes, stroke_rows, stroke_columns, x / p.width * stroke_columns, y / p.height * stroke_rows);

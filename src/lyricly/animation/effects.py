@@ -550,11 +550,14 @@ def mirage(p, q, now):
 
 @EFFECTS.add(linger=0.3)
 def mirror(p, q, now):
-    """See its own reflection."""
+    """See its own reflection, which lies down and fades away before it reaches the row below."""
     u = smoothstep(-0.10, 0.45, now.since)
     if u:
-        far = 2 * p["pivot"] + mix(0.55, 0.12, u) * p["x_height"]
-        q["echoes"] += [(0.0, far, 0.50 * u, 1.0, 1.0, {"turn": ("x", math.pi), "ripple": 1.6 * p["unit"]})]
+        depth, tall = p["room"] - 0.10 * p["x_height"], 1.9 * p["x_height"]
+        squash = min(1.0, max(0.3, depth / tall))
+        far = (1 + squash) * p["pivot"] + mix(0.55, 0.12, u) * p["x_height"]
+        reach = 1.2 * max(depth, 1.0) / squash if depth < tall else 0.0
+        q["echoes"] += [(0.0, far, (1 - 0.5 * squash) * u, 1.0, squash, {"turn": ("x", math.pi - math.acos(squash)), "ripple": 1.6 * p["unit"], "fade": reach})]
 
 
 @EFFECTS.add(linger=0.3)

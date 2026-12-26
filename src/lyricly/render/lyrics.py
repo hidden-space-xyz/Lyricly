@@ -17,6 +17,12 @@ from .word_looks import measure
 from .word_shapes import NEUTRAL, WordShapes
 
 
+def room_below(p, words):
+    """Distance from the line of a word to the ink of the rows that run under it, or infinity when there are none."""
+    under = (w for w in words if w["y"] > p["y"] and abs(w["cx"] - p["cx"]) < (w["width"] + p["width"]) / 2)
+    return min((w["y"] - w["base"] + float(w["img"][0].amax(1).gt(0.15).nonzero()[0]) / frame.density for w in under), default=math.inf) - p["y"]
+
+
 class Lyrics:
     """The words of the song and their animation over time. They stay above the height ``floor`` of the frame."""
 
@@ -46,6 +52,7 @@ class Lyrics:
             v["rows"] = {r: min(p["start"] for p in v["words"] if p["line"] == r) for r in sorted({p["line"] for p in v["words"]})}
             for p in v["words"]:
                 p["side"] = -1 if list(v["rows"]).index(p["line"]) % 2 == 0 else 1
+                p["room"] = room_below(p, v["words"])
         for v, following in zip(self.verses, [*self.verses[1:], None]):
             (leave_together if project.calm else schedule_exits)(v, following)
             v["gone"] = max(p["exit_start"] + p["exit_duration"] for p in v["words"])
