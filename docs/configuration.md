@@ -92,6 +92,8 @@ Every piece that comes loose moves as a real one would. It opens around its last
 
 The wind is always seen, even under a clear sky: in the ropes, in the sand that runs over the ground and in the one that smokes off the crests. A great dune crosses the picture behind the ship while the song lasts. It is born low and grows on the way, as fast as the wind that carries its sand.
 
+It is a dark night, lit only by an almost full Moon: bluish in the calm and ochre behind the sand of the storms.
+
 The storm waits for the first verse, however long the intro is.
 
 ### Events

@@ -8,11 +8,11 @@ from functools import partial
 from importlib.resources import files
 
 from ....render import kernels
-from ..composition import EYE, FLOOR, HORIZON, LIGHT_H, LIGHT_X, PIVOT, WORDS_END
+from ..composition import DISC, EYE, FLOOR, HORIZON, LIGHT_H, LIGHT_X, PIVOT, WORDS_END
 from ..plan import CONSTANTS
 
 FAR = 1e9
 load = partial(
     kernels.load, folder=files(__package__), include=("view", "relief", "ship", "dunes"),
-    HORIZON=HORIZON, PIVOT=PIVOT, FLOOR=FLOOR, WORDS_END=WORDS_END, LIGHT_X=LIGHT_X, LIGHT_H=LIGHT_H, EYE=EYE, CLEAR_OF_HULL=FAR, **CONSTANTS,
+    HORIZON=HORIZON, PIVOT=PIVOT, FLOOR=FLOOR, WORDS_END=WORDS_END, LIGHT_X=LIGHT_X, LIGHT_H=LIGHT_H, DISC=DISC, EYE=EYE, CLEAR_OF_HULL=FAR, **CONSTANTS,
 )

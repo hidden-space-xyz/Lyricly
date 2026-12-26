@@ -1,5 +1,5 @@
 #define FAR_AWAY 3600.0f
-#define DISC 19.0f
+#define DISC_LIGHT 1.55f
 
 static __device__ __forceinline__ float astray(Image rig, View at, float* across, float* above) {
     float cosine = cosf(rig[5]), sine = sinf(rig[5]), ahead = FOCAL * cosine + LIGHT_H * sine;
@@ -9,7 +9,8 @@ static __device__ __forceinline__ float astray(Image rig, View at, float* across
 }
 
 static __device__ __forceinline__ float halo(float r) {
-    return 0.62f * expf(-r / 34) + 0.26f * expf(-r / 105) + 0.115f * expf(-r / 330) + 0.040f * expf(-r / 900);
+    r = fmaxf(r - DISC, 0.0f);
+    return 0.24f * expf(-r / 24) + 0.145f * expf(-r / 90) + 0.080f * expf(-r / 300) + 0.030f * expf(-r / 850);
 }
 
 struct Weather {
@@ -207,7 +208,7 @@ static __device__ __forceinline__ bool alike(Color a, Color b) {
 
 extern "C" __global__ void backdrop(
     float* output, Image stars, Image clouds, int sky_rows, Image trail, int has_trail, Image map, Image crests, Image lights, int light_rows, int light_columns, Image ripples, Image speckle,
-    Image hull, Image planks, Image ship, Image loose, int loose_count, Image rig, Image palette, Image n1, Image n3, int rows, int columns, int samples, double time, double light_level, double storm_level, double drift, double flow, double run
+    Image hull, Image planks, Image ship, Image loose, int loose_count, Image rig, Image palette, Image n1, Image n3, Image moon, int moon_size, int rows, int columns, int samples, double time, double light_level, double storm_level, double drift, double flow, double run
 ) {
     PIXEL(rows, columns)
     Weather w = {(float)time, (float)light_level, (float)storm_level, (float)drift, (float)flow, (float)run};
@@ -223,9 +224,10 @@ extern "C" __global__ void backdrop(
         sky = sky + sample_image(stars, sky_rows, columns, su, sv) * (smoothstep(30.0f, 380.0f, h) * clear * smoothstep(DISC, DISC + 60.0f, r));
         if (has_trail) sky = sky + sample_image(trail, sky_rows, columns, su, sv) * smoothstep(10.0f, 90.0f, h);
         sky = sky * mix(1.0f, cloud.b, 0.86f) + air.tone * (w.light * cloud.r * (0.05f + 1.25f * glow)) + air.ambient * (cloud.g * 0.80f);
-        float seas = smoothstep(-0.7f, 1.0f, sample_noise(n1, 0.31f + mx / DISC * 0.10f, 0.62f + my / DISC * 0.10f)), rough = sample_noise(n3, 0.2f + mx / DISC * 0.05f, 0.4f + my / DISC * 0.05f);
-        float disc = smoothstep(DISC + 0.9f, DISC - 0.9f, r) * (1 - 0.55f * seas + 0.06f * rough) * (0.80f + 0.20f * sqrtf(saturate(1 - square(r / DISC))));
-        sky = sky + air.tone * ((glow * 0.62f * mix(0.60f, 1.0f, cloud.b) + 1.25f * disc * mix(0.12f, 1.0f, cloud.b)) * w.light);
+        float across = (mx / (DISC * 1.02f) * 0.5f + 0.5f) * moon_size, down = (0.5f - my / (DISC * 1.02f) * 0.5f) * moon_size;
+        float disc = r < 1.02f * DISC ? sample_plane(moon, moon_size, moon_size, across, down) : 0;
+        float gray = (air.tone.r + air.tone.g + air.tone.b) / 3, hidden = 0.12f * smoothstep(DISC, DISC - 2.0f, r) + 0.62f * saturate(2.5f * disc);
+        sky = sky + (air.tone * (glow * 0.62f * mix(0.60f, 1.0f, cloud.b) * (1 - hidden)) + mix(air.tone, rgb(1.02f, 1.00f, 0.95f) * gray, 0.65f) * (DISC_LIGHT * disc * mix(0.12f, 1.0f, cloud.b))) * w.light;
     }
     Vec eye = vec(rig[6], EYE + rig[7], rig[8]), eye_aboard = board(ship, eye);
     float jitter = chance(column, row, 11), nearest = FAR_AWAY, touched[2] = {0, 0}, reached[2] = {0, 0};
