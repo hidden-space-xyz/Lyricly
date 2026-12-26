@@ -72,7 +72,7 @@ The same transition is slower in a soft section and faster in an intense one. In
 | `mist` | dissolves into mist | soft, normal |
 | `write` | vanishes stroke by stroke | soft |
 | `drift` | floats away like smoke | soft |
-| `ink` | spreads and fades like ink in water | soft |
+| `ink` | curls up and fades like ink in water | soft |
 | `water` | sinks rippling | soft |
 | `dust` | turns to dust | soft |
 | `hollow` | leaves only its outline | soft |

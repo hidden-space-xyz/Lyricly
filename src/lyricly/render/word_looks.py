@@ -180,6 +180,15 @@ class Ripple(Look):
         return (2.6 * q["ripple"],) * 4
 
 
+class Plume(Look):
+    """The word as ink that the currents of still water carry away in curls."""
+
+    key, stages = "plume", ("bend",)
+
+    def margins(self, p, q):
+        return (1.8 * p["x_height"] * q["plume"],) * 4
+
+
 class Wave(Look):
     """The word as a cloth in the wind, held by its left side."""
 
@@ -403,5 +412,5 @@ class Stain(Look):
 
 
 LOOKS = (
-    Cover, Ripple, Wave, Drip, Cut, Open, Crack, Claw, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Strike, Shine, Dust, Blast, Stain,
+    Cover, Ripple, Plume, Wave, Drip, Cut, Open, Crack, Claw, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Strike, Shine, Dust, Blast, Stain,
 )

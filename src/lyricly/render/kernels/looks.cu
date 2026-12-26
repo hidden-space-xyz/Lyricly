@@ -3,6 +3,7 @@
 #define STRIKE_INK rgb(1.25f, 0.34f, 0.10f)
 #define WHITE_HOT rgb(3.4f, 2.2f, 1.1f)
 #define TRAIL 16
+#define CURRENTS 6
 
 struct Word {
     float width, height, x_height, unit, base, pivot, seed;
@@ -47,6 +48,21 @@ LOOK(ripple_bend, double amount) {
     float n = sample_noise(n1, x / 1500 + p.seed, y / 900 + t * 0.07f), phase = y / (0.40f * p.x_height) + 4.2f * t + 1.3f * n;
     place[index] = x + u * (0.85f * sinf(phase) + 0.5f * n);
     place[size + index] = y + 0.55f * u * sinf(x / (0.85f * p.x_height) - 3.1f * t + n);
+}
+
+LOOK(plume_bend, double amount) {
+    PATCH
+    float wave = 2.0f / p.x_height, reach = 0.72f * p.x_height * u, angle = 1.1f + 6.28f * p.seed;
+    for (int k = 0; k < CURRENTS; k++) {
+        float cosine = cosf(angle), sine = sinf(angle), shift = reach * sinf((x * cosine + y * sine) * wave + 1.6f * u + 4 * k);
+        x -= shift * sine;
+        y += shift * cosine;
+        wave *= 1.6f;
+        reach /= 1.8f;
+        angle += 2.4f;
+    }
+    place[index] = x;
+    place[size + index] = y;
 }
 
 LOOK(wave_bend, double amount) {

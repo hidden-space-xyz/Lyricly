@@ -37,12 +37,13 @@ def drift(p, q, s):
     return 1 - smoothstep(0.10, 1.0, s)
 
 
-@EXITS.add(duration=0.46)
+@EXITS.add(duration=0.52)
 def ink(p, q, s):
-    """Spread and fade like ink in water."""
-    q["stain"] = max(q["stain"], ease_out(s))
-    q["blur"] += 7 * s * s
-    return 1 - smoothstep(0.20, 1.0, s)
+    """Curl up and fade like ink in water."""
+    q["plume"] = max(q["plume"], s)
+    q["dy"] += 12 * s * s
+    q["blur"] += 2 * s + 6 * s * s
+    return 1 - smoothstep(0.15, 1.0, s)
 
 
 @EXITS.add(duration=0.40)
