@@ -30,7 +30,7 @@ whose light and weather follow the intensity of the song.
 - **Word by word** — Demucs isolates the voice, Whisper transcribes it and the real lyrics are aligned to it
 - **Automatic script** — Typefaces, rows, entrances and exits are chosen for you, in a text file you can edit
 - **Transitions with the mood of the song** — In the calm parts the words are written, float or fade slowly; in the intense ones they strike at once and explode
-- **A scene that reacts** — Waves and fire, or wind and snow, follow the sections of the song along with the colour; drums, bass and voice move the light and the camera
+- **A scene that reacts** — Waves, fire and colour, or wind, snow and lightning, follow the sections of the song; drums and voice move the light and the camera
 - **Two backgrounds** — An [eclipse over a lake](docs/configuration.md#eclipse_lake) and [mountains where a blizzard rises](docs/configuration.md#blizzard_peaks)
 - **A title in the stars** — A shooting star crosses the sky, its dust settles into the name of the song and the wind carries it away
 - **Words in the scene** — The corona lights them, the water reflects them, and a tag in the lyrics makes them burn, shatter, freeze, drip or turn to dust

@@ -1,4 +1,4 @@
-"""The night sky: stars, shooting stars and volumetric clouds."""
+"""The night sky: stars, shooting stars, volumetric clouds and lightning."""
 
 import math
 
@@ -7,7 +7,7 @@ import torch.nn.functional as F
 
 from ..easing import mix
 from ..geometry import CX, FOCAL, frame, W
-from .core import cells3d, color, DEVICE, downsample, gaussian_blur, noise3d, sample_noise, upsample, wrap3d
+from .core import cells3d, color, DEVICE, downsample, gaussian_blur, noise3d, pixel_centers, sample_noise, upsample, wrap3d
 from .kernels import load
 
 CLOUD_BASE, CLOUD_TOP = 1500.0, 2900.0
@@ -123,3 +123,34 @@ class Sky:
         x, h = m.a[: m.height], FOCAL * m.b[: m.height].expand(m.height, frame.width)
         grid = torch.stack(((x + CX + GRID_STEP) / (c.shape[2] * GRID_STEP) * 2 - 1, (h / GRID_STEP - start) / (stop - start) * 2 - 1), -1)[None]
         return F.grid_sample(c[None], grid, mode="bicubic", padding_mode="border", align_corners=False)[0].clamp(min=0)
+
+
+def lightning_bolt(seed, x0, x1, foot, horizon):
+    """Draw at half size a branching bolt from ``x0`` at the top to ``x1`` at the height ``foot`` of the frame."""
+    g = torch.Generator().manual_seed(seed)
+
+    def fracture(a, b, levels, amplitude):
+        pts = [a, b]
+        for _ in range(levels):
+            refined = [pts[0]]
+            for p, q in zip(pts, pts[1:]):
+                d = (torch.rand(2, generator=g) - 0.5) * amplitude
+                refined += [((p[0] + q[0]) / 2 + d[0].item(), (p[1] + q[1]) / 2 + d[1].item() * 0.4), q]
+            pts, amplitude = refined, amplitude * 0.56
+        return pts
+
+    trunk = fracture((x0 / 2, -10), (x1 / 2, foot / 2), 6, 110)
+    segments = [(p, q, 1.0) for p, q in zip(trunk, trunk[1:])]
+    for k in (18, 30, 44):
+        a = trunk[k]
+        side = 1 if torch.rand(1, generator=g).item() > 0.5 else -1
+        branch = fracture(a, (a[0] + side * (50 + 70 * torch.rand(1, generator=g).item()), a[1] + 60 + 60 * torch.rand(1, generator=g).item()), 4, 34)
+        segments += [(p, q, 0.45) for p, q in zip(branch, branch[1:])]
+    y, x = torch.meshgrid(pixel_centers(frame.rows_above(horizon) // 2), pixel_centers(frame.width // 2), indexing="ij")
+    light = torch.zeros_like(x)
+    for (ax, ay), (bx, by), f in segments:
+        dx, dy = bx - ax, by - ay
+        u = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy + 1e-6)).clamp(0, 1)
+        d2 = (x - ax - u * dx) ** 2 + (y - ay - u * dy) ** 2
+        light = torch.maximum(light, f * (torch.exp(-d2 / 0.9) * 2.2 + 0.10 / (1 + d2 / 30)))
+    return light

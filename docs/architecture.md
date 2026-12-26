@@ -58,7 +58,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | `word_looks.py` | Deformations, textures and ways of breaking apart, drawn by `kernels/looks.cu` |
 | `lens.py` | Camera shake, heat haze, glow, tone mapping, grain and conversion to the format of the encoder |
 | `rhythm.py` | Drums and voice as curves |
-| `sky.py` | Stars, ray-marched clouds and meteors |
+| `sky.py` | Stars, ray-marched clouds, meteors and lightning |
 | `title.py` | The title of the song, written in the sky with the dust of a meteor |
 | `core.py` | Camera, noise, blur and image sampling |
 | `kernels/` | Shared CUDA kernels |
@@ -82,7 +82,7 @@ Each folder of `backgrounds/` is a background, and its name is the value of `bac
 | `scene.py` | Composes each frame, with the reeds and the sparks |
 | `eclipse.py` | Corona, flames and prominences |
 | `water.py` | A spectral ocean surface that reflects everything above |
-| `shore.py` | Hills, forest and lightning |
+| `shore.py` | Hills and forest |
 | `kernels/`, `assets/` | CUDA kernels and images that only this background uses |
 
 `blizzard_peaks` has the same `__init__.py`, `composition.py`, `timeline.py`, `palette.py` and `scene.py`, and these files of its own:
@@ -92,6 +92,8 @@ Each folder of `backgrounds/` is a background, and its name is the value of `bac
 | `terrain.py` | Raises and erodes the mountains and surveys what the camera sees of them, once, when the scene is created |
 | `blizzard.py` | Snow blown off the crests, ray-marched gusts of powder and flakes at every distance |
 | `trees.py` | Firs that bend with the wind |
+| `rig.py` | Movement of the camera: the pulse of the hand, the gusts, the drums and the thunder |
+| `kernels/view.cu` | What the camera sees at each pixel, included in the other kernels |
 
 Both extend `NightTimeline`, which places the title and the shooting stars and tilts the camera, and `NightScene`, which draws them.
 
@@ -101,7 +103,7 @@ Create a folder in `backgrounds/`; nothing else has to be registered.
 
 1. In `__init__.py`, define `AREA`, the shape that the words fill, and `Timeline`, a subclass of the one in `timeline.py`. Its `MOODS` are the curves that follow the intensity of the song, its `EVENTS` are the one-off events, and `place_events` gives them their automatic moments. This file must not import PyTorch.
 2. In `scene.py`, define `Scene`, a subclass of the one in `render/scene.py`, with a `draw` method that returns the picture in linear light.
-3. If it has its own kernels, put them in a `kernels` folder with a `load` like the one of the lake.
+3. If it has its own kernels, put them in a `kernels` folder with a `load` like the one of the lake. Its `include` compiles other files of the folder before each one.
 4. Describe its curves and events in [configuration.md](configuration.md).
 
 This is a complete background, with the words over a glow that follows the song:

@@ -1,11 +1,10 @@
-"""The far shore: hills and forest against the light, and the lightning that falls behind them."""
+"""The far shore: hills and forest against the light."""
 
 import torch
 import torch.nn.functional as F
 
 from ...geometry import CX, frame, W
 from ...render.core import DEVICE, gaussian_blur, pixel_centers, sample_noise, smoothstep_t
-from .composition import WATERLINE
 
 
 def build_shore(n3):
@@ -56,34 +55,3 @@ def build_shore(n3):
     layers.append(gaussian_blur(forest[None], 0.5, 0.5)[0])
     layers = torch.stack(layers)
     return torch.cat((layers, (layers - F.pad(layers, (0, 0, max(1, frame.pixels(2)), 0))[:, :rows]).clamp(min=0)))
-
-
-def lightning_bolt(seed, x0, x1):
-    """Draw a branching bolt from ``x0`` at the top to ``x1`` at the horizon."""
-    g = torch.Generator().manual_seed(seed)
-
-    def fracture(a, b, levels, amplitude):
-        pts = [a, b]
-        for _ in range(levels):
-            refined = [pts[0]]
-            for p, q in zip(pts, pts[1:]):
-                d = (torch.rand(2, generator=g) - 0.5) * amplitude
-                refined += [((p[0] + q[0]) / 2 + d[0].item(), (p[1] + q[1]) / 2 + d[1].item() * 0.4), q]
-            pts, amplitude = refined, amplitude * 0.56
-        return pts
-
-    trunk = fracture((x0 / 2, -10), (x1 / 2, WATERLINE / 2 - 12), 6, 110)
-    segments = [(p, q, 1.0) for p, q in zip(trunk, trunk[1:])]
-    for k in (18, 30, 44):
-        a = trunk[k]
-        side = 1 if torch.rand(1, generator=g).item() > 0.5 else -1
-        branch = fracture(a, (a[0] + side * (50 + 70 * torch.rand(1, generator=g).item()), a[1] + 60 + 60 * torch.rand(1, generator=g).item()), 4, 34)
-        segments += [(p, q, 0.45) for p, q in zip(branch, branch[1:])]
-    y, x = torch.meshgrid(pixel_centers(frame.rows_above(WATERLINE) // 2), pixel_centers(frame.width // 2), indexing="ij")
-    light = torch.zeros_like(x)
-    for (ax, ay), (bx, by), f in segments:
-        dx, dy = bx - ax, by - ay
-        u = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy + 1e-6)).clamp(0, 1)
-        d2 = (x - ax - u * dx) ** 2 + (y - ay - u * dy) ** 2
-        light = torch.maximum(light, f * (torch.exp(-d2 / 0.9) * 2.2 + 0.10 / (1 + d2 / 30)))
-    return light

@@ -6,11 +6,13 @@ import numpy as np
 import torch
 from PIL import Image, ImageDraw
 
-from ...geometry import frame
+from ...geometry import FOCAL, frame
 from ...render.core import DEVICE
 
 SPRITE = 1500
 ASPECT = 0.62
+TALL = 13.0
+FURTHEST = 62.0
 TREES = (
     (-985, -62, 610, 0),
     (-842, -64, 372, 1),
@@ -71,7 +73,7 @@ def draw_fir(seed):
 
 
 class Trees:
-    """Firs of several sizes. ``table`` has, for each one, its foot, its size, where its image starts, the size of the image and its phase."""
+    """Firs of several sizes. ``table`` has, for each one, its foot, its size, where its image starts, the size of the image, its phase and its distance."""
 
     def __init__(self):
         sprites = [draw_fir(60 + k) for k in range(5)]
@@ -79,7 +81,7 @@ class Trees:
         for k, (x, foot, height, sprite) in enumerate(sorted(TREES, key=lambda tree: tree[2])):
             size = max(4, frame.pixels(height * ASPECT)), max(4, frame.pixels(height))
             images += [torch.from_numpy(np.asarray(layer.resize(size, Image.Resampling.LANCZOS), dtype=np.float32) / 255).flatten() for layer in sprites[sprite]]
-            table.append((x, foot, height, height * ASPECT, offset, size[1], size[0], 1.7 * k))
+            table.append((x, foot, height, height * ASPECT, offset, size[1], size[0], 1.7 * k, min(FURTHEST, TALL * FOCAL / height)))
             offset += 2 * size[0] * size[1]
         self.table = torch.tensor(table, device=DEVICE, dtype=torch.float32)
         self.images = torch.cat(images).to(DEVICE)

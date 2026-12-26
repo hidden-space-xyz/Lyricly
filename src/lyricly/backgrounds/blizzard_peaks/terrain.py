@@ -18,6 +18,7 @@ SUMMIT_DISTANCE = 12500.0
 SIDE = 1.22
 TOP = SUMMIT + 60
 BOTTOM = -250.0
+FIELD_TOP = 80.0
 BAND = 96
 KEY = (0.10, 0.44, 0.89)
 FILL = (-0.80, 0.52, 0.10)
@@ -40,8 +41,9 @@ def unit(vector):
 class Terrain:
     """What the camera sees of the ground, over a plane that is wider than the frame.
 
-    ``layers`` has the coverage, the light that comes from behind the summit, the light of the open sky from one
-    side, the ambient light and the logarithm of the distance in metres.
+    ``range`` has the mountains and ``field`` the snow in front of them: the coverage, the light that comes from behind
+    the summit, the light of the open sky from one side, the ambient light, the logarithm of the distance in metres and,
+    only in the mountains, how much of the ground is snow and not rock.
     """
 
     def __init__(self, n1, n3):
@@ -52,11 +54,15 @@ class Terrain:
         heights = gaussian_blur(heights[None], 1.1, 1.1, density=1)[0]
         key, fill = unit(KEY), unit(FILL)
         light(CELLS, CELLS, lights, heights, 0, CELLS, CELLS, *key, *fill)
-        self.left, self.top = -CX * SIDE, TOP
-        rows, columns = frame.pixels(TOP - BOTTOM), frame.pixels(2 * CX * SIDE)
-        self.layers = torch.empty(5, rows, columns, device=DEVICE)
-        grid = 3 if frame.density <= 1 else 2
-        for first in range(0, rows, BAND):
-            band = min(BAND, rows - first)
-            survey(band, columns, self.layers, heights, lights, CELLS, n1, n3, first, band, rows, columns, self.left, self.top, grid, *key, *fill)
+        self.left = -CX * SIDE
+        columns, grid = frame.pixels(2 * CX * SIDE), 3 if frame.density <= 1 else 2
+        views = []
+        for near, top, planes in ((0, TOP, 6), (1, FIELD_TOP, 5)):
+            rows = frame.pixels(top - BOTTOM)
+            layers = torch.empty(planes, rows, columns, device=DEVICE)
+            for first in range(0, rows, BAND):
+                band = min(BAND, rows - first)
+                survey(band, columns, layers, heights, lights, CELLS, n1, n3, near, first, band, rows, columns, self.left, top, grid, *key, *fill)
+            views.append(layers)
+        self.range, self.field = views
         torch.cuda.synchronize()

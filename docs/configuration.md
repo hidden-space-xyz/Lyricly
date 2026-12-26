@@ -65,15 +65,15 @@ wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
 
 | Curve | Controls | From soft to very intense |
 | --- | --- | --- |
-| `storm` | Flakes, gusts of powder, snow blown off the crests and camera tremor | 0.08 to 1 |
-| `wind` | Speed of the wind in metres per second, which carries the snow and bends the firs | 1.4 to 38 |
-| `heat` | Colour of the light: blue at 0, white at 0.4, orange at 0.8 and red at 1 | 0 to 1 |
-| `clouds` | Cloud cover | 0.30 to 0.60 |
-| `light` | Brightness of the light behind the summit | 1 to 1.24 |
+| `storm` | Flakes, gusts of powder, snow blown off the crests, darkness of the sky and how much the camera shakes | 0.08 to 1.18 |
+| `wind` | Speed of the wind in metres per second, which carries the snow and bends the firs | 1.4 to 47 |
+| `clouds` | Cloud cover | 0.30 to 0.64 |
+| `light` | Brightness of the moon behind the summit | 1 to 0.86 |
+| `push` | How far the camera has moved towards the summit | 0 to 1 |
 
 ### Events
 
-The `[events]` table replaces the automatic one-off events. Both backgrounds have `title` and `shooting_stars`; the others are only in `eclipse_lake`. An empty list removes them.
+The `[events]` table replaces the automatic one-off events. Both backgrounds have `title`, `shooting_stars` and `lightning`; the others are only in `eclipse_lake`. An empty list removes them.
 
 ```toml
 [events]
@@ -87,7 +87,7 @@ light_beams = [[61.9, 67.4]]
 | `title` | `[start, end]` of the title of the song. The dust of a shooting star writes it in the sky and the wind carries it away before `end`. If no star of `shooting_stars` passes within a second of `start`, one is added | Intro, when the first word is sung after second 7 |
 | `drops` | Second at which a drop falls on the lake | Notes of the intro and the outro |
 | `shooting_stars` | `[second, x0, h0, x1, h1, duration, tail]`: from `x0, h0` to `x1, h1`, in pixels from the centre of the frame and from the horizon | Intro, outro and long calm sections |
-| `lightning` | `[second, x0, x1]`: horizontal pixel at the top and at the horizon | Very intense sections |
+| `lightning` | `[second, x0, x1]`: horizontal pixel at the top and at the horizon, or at the crest in `blizzard_peaks` | Very intense sections, and also the intense ones in `blizzard_peaks`, where each bolt falls on the closest drum hit |
 | `light_pulses` | Second at which the corona brightens | None |
 | `light_beams` | `[start, end]` of a vertical beam that divides the disc | None |
 

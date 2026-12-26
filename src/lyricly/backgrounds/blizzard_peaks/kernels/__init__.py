@@ -4,6 +4,6 @@ from functools import partial
 from importlib.resources import files
 
 from ....render import kernels
-from ..composition import FLOOR, HORIZON, LIGHT_H, LIGHT_X
+from ..composition import FLOOR, HORIZON, LIGHT_H, LIGHT_X, PIVOT
 
-load = partial(kernels.load, folder=files(__package__), HORIZON=HORIZON, FLOOR=FLOOR, LIGHT_X=LIGHT_X, LIGHT_H=LIGHT_H)
+load = partial(kernels.load, folder=files(__package__), include=("view",), HORIZON=HORIZON, PIVOT=PIVOT, FLOOR=FLOOR, LIGHT_X=LIGHT_X, LIGHT_H=LIGHT_H)

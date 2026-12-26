@@ -154,7 +154,7 @@ extern "C" __global__ void light(float* output, Image map, int first, int rows, 
 }
 
 struct Sample {
-    float key, fill, sky, distance;
+    float key, fill, sky, distance, snow;
 };
 
 static __device__ float snowfield(Image n1, Image n3, float x, float z, bool fine) {
@@ -212,13 +212,14 @@ static __device__ bool trace_range(Image map, Image lights, int cells, float dx,
         float right = ground(map, cells, x + wide, z), left = ground(map, cells, x - wide, z), far = ground(map, cells, x, z + wide), near = ground(map, cells, x, z - wide);
         float steep = sqrtf(square((right - left) / (2 * wide)) + square((far - near) / (2 * wide))), hollow = (right + left + far + near - 4 * h) / wide;
         float strata = waves(x / 900 + 7, h / 46 + 0.22f * z / 46, 31).h, patch = layered(x / 130, z / 130, 57, 4);
-        float snow = smoothstep(1.95f, 1.45f, steep - 0.50f * hollow + 0.50f * patch + 0.18f * strata);
+        float snow = smoothstep(2.15f, 1.60f, steep - 0.50f * hollow + 0.50f * patch + 0.18f * strata);
         float albedo = mix(0.075f + 0.035f * strata, 0.88f, snow), n = 1 / sqrtf(1 + gx * gx + gz * gz);
         float u = clamp(x / CELL + cells / 2, 0.0f, cells - 1.001f), v = clamp((z - NEAR) / CELL, 0.0f, cells - 1.001f), shade[3];
         for (int k = 0; k < 3; k++) shade[k] = bilinear(lights + (k * cells + (int)v) * cells + (int)u, cells, 1, 1, u - (int)u, v - (int)v);
         s->key = albedo * shade[0] * fmaxf(0.0f, n * (key[1] - gx * key[0] - gz * key[2]));
         s->fill = albedo * shade[1] * fmaxf(0.0f, n * (fill[1] - gx * fill[0] - gz * fill[2]));
         s->sky = albedo * shade[2] * (0.35f + 0.65f * n);
+        s->snow = snow;
         s->distance = z;
         return true;
     }
@@ -226,24 +227,24 @@ static __device__ bool trace_range(Image map, Image lights, int cells, float dx,
 }
 
 extern "C" __global__ void survey(
-    float* output, Image map, Image lights, int cells, Image n1, Image n3, int first, int rows, int total_rows, int columns, double left, double top, int grid,
+    float* output, Image map, Image lights, int cells, Image n1, Image n3, int near, int first, int rows, int total_rows, int columns, double left, double top, int grid,
     double kx, double ky, double kz, double fx, double fy, double fz
 ) {
     PIXEL(rows, columns)
     const float key[3] = {(float)kx, (float)ky, (float)kz}, fill[3] = {(float)fx, (float)fy, (float)fz};
-    float sum[5] = {0, 0, 0, 0, 0};
+    float sum[6] = {0, 0, 0, 0, 0, 0};
     for (int k = 0; k < grid * grid; k++) {
         float x = (float)left + (column + (k % grid + 0.5f) / grid) / DENSITY, h = (float)top - (row + first + (k / grid + 0.5f) / grid) / DENSITY;
         Sample s;
-        bool hit = h < 140 && trace_field(n1, n3, x / FOCAL, h / FOCAL, key, fill, &s);
-        if (!hit) hit = trace_range(map, lights, cells, x / LONG_FOCAL, h / LONG_FOCAL, key, fill, &s);
+        bool hit = near ? trace_field(n1, n3, x / FOCAL, h / FOCAL, key, fill, &s) : trace_range(map, lights, cells, x / LONG_FOCAL, h / LONG_FOCAL, key, fill, &s);
         if (!hit) continue;
         sum[0] += 1;
         sum[1] += s.key;
         sum[2] += s.fill;
         sum[3] += s.sky;
         sum[4] += logf(s.distance);
+        if (!near) sum[5] += s.snow;
     }
     int place = (row + first) * columns + column;
-    for (int k = 0; k < 5; k++) output[k * total_rows * columns + place] = k ? sum[k] / fmaxf(sum[0], 1.0f) : sum[0] / (grid * grid);
+    for (int k = 0; k < (near ? 5 : 6); k++) output[k * total_rows * columns + place] = k ? sum[k] / fmaxf(sum[0], 1.0f) : sum[0] / (grid * grid);
 }

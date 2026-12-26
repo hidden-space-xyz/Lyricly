@@ -11,11 +11,12 @@ from ...easing import smoothstep
 from ...geometry import CX, FOCAL, frame, H, TICKS
 from ...render.core import DEVICE, downsample, gaussian_blur, pixel_centers, read_png, smoothstep_t, upsample
 from ...render.night import blend_colors, NightScene
+from ...render.sky import lightning_bolt
 from .composition import title_width, WATERLINE
 from .eclipse import Eclipse
 from .kernels import load
 from .palette import COLORS
-from .shore import build_shore, lightning_bolt
+from .shore import build_shore
 from .water import Water
 
 REEDS = files(__package__) / "assets" / "reeds"
@@ -38,7 +39,7 @@ class Scene(NightScene):
         self.wind_phases = np.cumsum(0.82 * (1 + 1.5 * v / 3.7)) / TICKS
         self.flow = np.cumsum([0.55 + 1.05 * self.level("fire", t) for t in times]) / TICKS
         self.layers = build_shore(self.n3)
-        self.bolts = [(t0, lightning_bolt(40 + k, a, b)) for k, (t0, a, b) in enumerate(timeline.lightning)]
+        self.bolts = [(t0, lightning_bolt(40 + k, a, b, WATERLINE - 24, WATERLINE)) for k, (t0, a, b) in enumerate(timeline.lightning)]
         self.prepare_foreground()
         height, width = self.reed_size
         self.air, self.integrate_kernel, self.reeds_kernel = load(

@@ -11,7 +11,7 @@ Two files decide how the lyrics are shown: `input/script.txt` describes the vers
 
 ## Sections
 
-A line in brackets sets the intensity from there on: `[SOFT]`, `[NORMAL]`, `[INTENSE]` or `[VERY INTENSE]`. It drives the weather, the fire, the water and the colour of the scene: blue when it is soft, white when it is normal, orange when it is intense and red when it is very intense.
+A line in brackets sets the intensity from there on: `[SOFT]`, `[NORMAL]`, `[INTENSE]` or `[VERY INTENSE]`. It drives the weather and the camera. Over the lake it also drives the fire, the water and the colour: blue when it is soft, white when it is normal, orange when it is intense and red when it is very intense. In the mountains the colours stay natural and what grows is the blizzard.
 
 It also sets the pace of the [transitions](#transitions).
 

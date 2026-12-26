@@ -6,18 +6,20 @@ static __device__ float powdery(Image shape, float x, float y, float z, float dr
 }
 
 extern "C" __global__ void march(
-    float* output, Image shape, Image ground, int ground_rows, int ground_columns, double left, double top, Image stretches, Image hs, int frame_rows, int rows, int columns, double drift, double storm_level
+    float* output, Image shape, Image range, int range_rows, Image field, int field_rows, int layer_columns, double left, double top, double field_top, Image rig, int rows, int columns, double drift, double storm_level
 ) {
     PIXEL(rows, columns)
     const int steps = 34, close = 7;
     float storm = storm_level, step = (float)W / columns;
-    int line = min((int)((row + 0.5f) * step * DENSITY), frame_rows - 1);
-    float x = ((column + 0.5f) * step - CX) * stretches[line], h = hs[line], dx = x / FOCAL, dy = h / FOCAL, ray = sqrtf(dx * dx + dy * dy + 1);
-    float gx = (x - (float)left) * DENSITY, gy = ((float)top - h) * DENSITY, limit = 7000;
-    if (gy >= 0 && sample_plane(ground, ground_rows, ground_columns, gx, gy) > 0.5f)
-        limit = fminf(limit, expf(sample_plane(ground + 4 * ground_rows * ground_columns, ground_rows, ground_columns, gx, gy)));
+    View at = look(rig, (column + 0.5f) * step, (row + 0.5f) * step);
+    float x = at.x, h = at.h, dx = x / FOCAL, dy = h / FOCAL, ray = sqrtf(dx * dx + dy * dy + 1);
+    float gx = (x - (float)left) * DENSITY, gy = ((float)top - h) * DENSITY, fy = ((float)field_top - h) * DENSITY, limit = 7000;
+    if (gy >= 0 && sample_plane(range, range_rows, layer_columns, gx, gy) > 0.5f)
+        limit = fminf(limit, expf(sample_plane(range + 4 * range_rows * layer_columns, range_rows, layer_columns, gx, gy)));
+    if (fy >= 0 && sample_plane(field, field_rows, layer_columns, gx, fy) > 0.5f)
+        limit = fminf(limit, expf(sample_plane(field + 4 * field_rows * layer_columns, field_rows, layer_columns, gx, fy)));
     float seed = sinf(column * 12.9898f + row * 78.233f) * 43758.5453f, jitter = seed - truncf(seed);
-    float height = 26 + 2100 * storm * storm, coverage = mix(1.25f, -0.10f, saturate(storm)), thick = storm * (0.30f + 0.70f * storm);
+    float height = 26 + 2100 * storm * storm, coverage = mix(1.25f, -0.10f, saturate(storm)), thick = storm * (0.30f + 0.40f * storm);
     float lx = LIGHT_X / FOCAL - dx, ly = LIGHT_H / FOCAL - dy, toward = 1 / (sqrtf(lx * lx + ly * ly) + 0.05f);
     float transmittance = 1, light = 0, ambient = 0, near = 0;
     for (int k = 0; k < steps + close; k++) {
@@ -26,16 +28,18 @@ extern "C" __global__ void march(
         if (a > limit) break;
         float octave = log2f(a / 7) * 0.5f, level = floorf(octave), part = octave - level, span = 8.4f * powf(4.0f, level);
         float px = dx * a, py = dy * a, n = mix(powdery(shape, px, py, a, (float)drift, span), powdery(shape, px, py, a, (float)drift, span * 4), smoothstep(0.0f, 1.0f, part));
-        float d = smoothstep(coverage, coverage + 1.35f, n) * expf(-fmaxf(py + 3, 0.0f) / height);
-        float tau = d * thick * ray * (front ? 0.090f : 0.086f), weight = 1 - expf(-tau);
+        float front_phase = 6.2831853f * (0.9f * px + 0.35f * a - 0.92f * (float)drift) / 150 + 1.6f * n, wall = 0.5f + 0.5f * sinf(front_phase) * expf(-a / 900);
+        float d = smoothstep(coverage, coverage + 1.35f, n) * expf(-fmaxf(py + 3, 0.0f) / height) * mix(1.0f, 0.22f + 2.3f * wall * wall, saturate(1.3f * storm - 0.2f));
+        d += 0.85f * saturate(1.5f * storm - 0.3f) * saturate(0.75f + 0.45f * n) * expf(-fmaxf(py + 2.2f + 0.03f * a, 0.0f) / (0.5f + 1.6f * storm)) * smoothstep(170.0f, 60.0f, a);
+        float tau = d * thick * ray * (front ? 0.120f : 0.105f), weight = 1 - expf(-tau);
         if (front) {
             near = 1 - (1 - near) * (1 - weight);
             continue;
         }
         float side = powdery(shape, px + lx * toward * 0.30f * span, py + ly * toward * 0.30f * span, a, (float)drift, span * (part > 0.5f ? 4 : 1));
-        float lit = saturate(0.42f + 0.55f * (n - side));
+        float lit = saturate(0.40f + 0.85f * (n - side));
         light += transmittance * weight * lit * 1.5f;
-        ambient += transmittance * weight * (0.25f + 1.05f * lit);
+        ambient += transmittance * weight * (0.14f + 1.65f * lit);
         transmittance *= 1 - weight;
     }
     output[index] = light;
@@ -68,7 +72,7 @@ extern "C" __global__ void plume(float* output, Image crest, Image source, Image
 
 extern "C" __global__ void flakes(
     float* canvas, float* large, Image seeds, Image n1, int first, int count, int rows, int columns, int large_rows, int large_columns, double box, double drift, double fallen, double speed,
-    double storm_level, double angle_cosine, double angle_sine, double time
+    double storm_level, double angle_cosine, double angle_sine, double time, Image rig
 ) {
     POINT(count)
     Image q = seeds + 6 * (first + index);
@@ -77,7 +81,7 @@ extern "C" __global__ void flakes(
     if (presence <= 0) return;
     float size_x = 2.1f * b, size_y = 1.5f * b, size_z = 1.6f * b;
     float swing = 0.10f + 0.30f * storm, rate = 0.55f + 0.9f * q[4];
-    float wx = q[0] * size_x + 0.90f * d * (0.86f + 0.28f * q[5]), wy = q[1] * size_y - (float)fallen * (0.70f + 0.6f * q[4]) - 0.05f * d, wz = q[2] * size_z - 0.40f * d * (0.86f + 0.28f * q[5]);
+    float wx = q[0] * size_x - rig[6] + 0.90f * d * (0.86f + 0.28f * q[5]), wy = q[1] * size_y - rig[7] - (float)fallen * (0.70f + 0.6f * q[4]) - 0.05f * d, wz = q[2] * size_z - rig[8] - 0.40f * d * (0.86f + 0.28f * q[5]);
     float cx = floorf(wx / size_x) * size_x + 0.5f * size_x, cy = floorf(wy / size_y) * size_y + 0.3f * size_y, cz = floorf(wz / size_z) * size_z + 0.36f * size_z;
     float ends[2][2], depth = 0, reach = 0, above = 0;
     for (int k = 0; k < 2; k++) {
@@ -90,14 +94,17 @@ extern "C" __global__ void flakes(
         if (ahead < 0.45f) return;
         ends[k][0] = CX + x / ahead * FOCAL;
         ends[k][1] = HORIZON - (y * cosine - z * sine) / ahead * FOCAL;
+        project(rig, ends[k]);
         depth += 0.5f * ahead;
         above += 0.5f * (y + 2.3f + 0.03f * z);
         reach += 0.5f * sqrtf(x * x + y * y + z * z);
     }
-    float radius = (0.0016f + 0.0034f * q[4] * q[4] + 0.0012f * storm) * FOCAL / depth, power = (3.4f + 11.5f * storm * storm) * radius * radius * presence * smoothstep(b, 0.78f * b, reach) * smoothstep(0.45f, 0.9f, depth) * smoothstep(-0.2f, 0.3f, above);
+    float radius = (0.0016f + 0.0034f * q[4] * q[4] + 0.0003f * storm) * rig[0] * FOCAL / depth, power = (3.4f + 7.0f * storm * storm) * radius * radius * presence * smoothstep(b, 0.78f * b, reach) * smoothstep(0.45f, 0.9f, depth) * smoothstep(-0.2f, 0.3f, above);
     float ax = wx - cx - 0.90f * d, ay = wy - cy + 0.05f * d, az = wz - cz + 0.40f * d;
     float wave = sample_noise(n1, ax / 96 + 0.3f * ay / 96, az / 70 + 0.37f) + 0.7f * sample_noise(n1, ax / 38, (ay + 0.6f * az) / 30 + 0.7f);
-    power *= mix(1.0f, 0.62f + 1.25f * smoothstep(-0.9f, 1.4f, wave), saturate(1.6f * storm));
+    power *= mix(1.0f, 0.85f + 1.25f * smoothstep(-0.9f, 1.4f, wave), saturate(1.6f * storm));
+    float luck = wrap(q[3] * 97.0f);
+    power *= mix(1.0f, 0.42f + 2.6f * luck * luck * luck * luck, saturate(storm));
     float mx = ends[1][0] - ends[0][0], my = ends[1][1] - ends[0][1], length = sqrtf(mx * mx + my * my);
     if (fmaxf(ends[0][0], ends[1][0]) < -20 || fminf(ends[0][0], ends[1][0]) > W + 20 || fmaxf(ends[0][1], ends[1][1]) < -20 || fminf(ends[0][1], ends[1][1]) > H + 20) return;
     bool big = radius > 2.4f;
