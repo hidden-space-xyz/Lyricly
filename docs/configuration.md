@@ -36,17 +36,19 @@ end = 181.0
 | --- | --- |
 | `title` | Title shown at the beginning and in the metadata of the video; the name of the folder when omitted |
 | `language` | Language code of the lyrics; detected when omitted |
-| `background` | Background of the video. There is one for now, `eclipse_lake`, a total eclipse over a lake, which is also the default |
+| `background` | Background of the video: `eclipse_lake`, a total eclipse over a lake, which is the default, or `blizzard_peaks`, a summit in the snow where a blizzard rises |
 | `vocals.start`, `vocals.end` | Start of the first word and end of the last one, when the analysis gets them wrong. They are applied by `analyze` |
 
 ### Curves
 
-The scene follows curves that are derived from the sections. Each background has its own, except `fade`, which is common to all; these are the ones of `eclipse_lake`. The `[curves]` table replaces any of them with a list of `[seconds, value]` points, joined with smooth easing:
+The scene follows curves that are derived from the sections. Each background has its own, except `fade`, which is common to all and is 0 when the picture is black. The `[curves]` table replaces any of them with a list of `[seconds, value]` points, joined with smooth easing:
 
 ```toml
 [curves]
 wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
 ```
+
+#### eclipse_lake
 
 | Curve | Controls | From soft to very intense |
 | --- | --- | --- |
@@ -58,11 +60,20 @@ wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
 | `wind` | Clouds, reeds and dust | 0.6 to 3.7 |
 | `light` | Brightness of the corona | 1 to 1.22 |
 | `zoom` | Size of the corona | 1 to 1.06 |
-| `fade` | Fade from and to black | 0 or 1 |
+
+#### blizzard_peaks
+
+| Curve | Controls | From soft to very intense |
+| --- | --- | --- |
+| `storm` | Flakes, gusts of powder, snow blown off the crests and camera tremor | 0.08 to 1 |
+| `wind` | Speed of the wind in metres per second, which carries the snow and bends the firs | 1.4 to 38 |
+| `heat` | Colour of the light: blue at 0, white at 0.4, orange at 0.8 and red at 1 | 0 to 1 |
+| `clouds` | Cloud cover | 0.30 to 0.60 |
+| `light` | Brightness of the light behind the summit | 1 to 1.24 |
 
 ### Events
 
-The `[events]` table replaces the automatic one-off events, which also depend on the background. An empty list removes them.
+The `[events]` table replaces the automatic one-off events. Both backgrounds have `title` and `shooting_stars`; the others are only in `eclipse_lake`. An empty list removes them.
 
 ```toml
 [events]
@@ -75,7 +86,7 @@ light_beams = [[61.9, 67.4]]
 | --- | --- | --- |
 | `title` | `[start, end]` of the title of the song. The dust of a shooting star writes it in the sky and the wind carries it away before `end`. If no star of `shooting_stars` passes within a second of `start`, one is added | Intro, when the first word is sung after second 7 |
 | `drops` | Second at which a drop falls on the lake | Notes of the intro and the outro |
-| `shooting_stars` | `[second, x0, h0, x1, h1, duration, tail]`: from `x0, h0` to `x1, h1`, in pixels from the centre of the disc | Intro, outro and long calm sections |
+| `shooting_stars` | `[second, x0, h0, x1, h1, duration, tail]`: from `x0, h0` to `x1, h1`, in pixels from the centre of the frame and from the horizon | Intro, outro and long calm sections |
 | `lightning` | `[second, x0, x1]`: horizontal pixel at the top and at the horizon | Very intense sections |
 | `light_pulses` | Second at which the corona brightens | None |
 | `light_beams` | `[start, end]` of a vertical beam that divides the disc | None |

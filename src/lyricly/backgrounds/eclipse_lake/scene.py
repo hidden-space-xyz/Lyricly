@@ -9,38 +9,33 @@ import torch.nn.functional as F
 
 from ...easing import smoothstep
 from ...geometry import CX, FOCAL, frame, H, TICKS
-from ...render import scene
-from ...render.core import Camera, DEVICE, direction, downsample, gaussian_blur, pixel_centers, read_png, smoothstep_t, upsample
-from ...render.sky import Sky
-from ...render.title import Title
+from ...render.core import DEVICE, downsample, gaussian_blur, pixel_centers, read_png, smoothstep_t, upsample
+from ...render.night import blend_colors, NightScene
 from .composition import title_width, WATERLINE
 from .eclipse import Eclipse
 from .kernels import load
-from .palette import COLORS, palette
+from .palette import COLORS
 from .shore import build_shore, lightning_bolt
 from .water import Water
 
 REEDS = files(__package__) / "assets" / "reeds"
 
 
-class Scene(scene.Scene):
+class Scene(NightScene):
     """The lake at night, with the camera on the shore."""
 
     HORIZON = WATERLINE
+    TITLE_WIDTH = staticmethod(title_width)
 
     def __init__(self, project, verses, timeline):
         super().__init__(project, verses, timeline)
         self.rows = frame.rows_above(WATERLINE)
-        self.sky = Sky(self.n1, self.n3, WATERLINE)
-        self.titles = [Title(project.title, timeline.title_star(start), end, timeline.tilt_at, WATERLINE, title_width, self.n1, self.n3) for start, end in timeline.title]
         self.eclipse = Eclipse(self.n1, self.n2, self.n3)
         self.water = Water(self.n1, self.n3)
         times = [k / TICKS for k in range(self.ticks)]
         v = np.array([self.level("wind", t) for t in times])
         self.drift = 166500 + np.cumsum(18 + 60 * v**1.5) / TICKS
         self.wind_phases = np.cumsum(0.82 * (1 + 1.5 * v / 3.7)) / TICKS
-        self.angles = np.array([timeline.tilt_at(t) for t in times])
-        self.still_camera = Camera(0.0, WATERLINE)
         self.flow = np.cumsum([0.55 + 1.05 * self.level("fire", t) for t in times]) / TICKS
         self.layers = build_shore(self.n3)
         self.bolts = [(t0, lightning_bolt(40 + k, a, b)) for k, (t0, a, b) in enumerate(timeline.lightning)]
@@ -50,9 +45,6 @@ class Scene(scene.Scene):
             "scene", "air", "integrate", "reeds", REED_HEIGHT=height, REED_WIDTH=width, MIST_END=frame.pixels(WATERLINE + 6 + 250)
         )
         self.scatter_sparks, self.scatter_motes = load("particles", "sparks", "motes")
-
-    def reset(self):
-        self.sky.cloud_keys = {}
 
     def prepare_foreground(self):
         """Load the reeds and scatter sparks and motes."""
@@ -77,17 +69,12 @@ class Scene(scene.Scene):
         """Draw everything above the horizon."""
         height = camera.height
         x, h = camera.x[:height], camera.h[:height]
-        colors = torch.from_numpy(palette(p["heat"])).to(DEVICE)[..., None, None]
+        colors = torch.from_numpy(blend_colors(COLORS, p["heat"])).to(DEVICE)[..., None, None]
         p.update(zip(COLORS, colors))
         stars = self.sky.stars(t, camera)
         corona, moon, rho = self.eclipse.corona(t, x, h, p, colors)
         clouds = self.sky.clouds(n, lambda m: self.level("clouds", m / TICKS), self.drift, self.angles, camera)
-        trails = [
-            self.sky.shooting_star((t - t0) / duration, direction(x0, h0, self.timeline.tilt_at(t0)), direction(x1, h1, self.timeline.tilt_at(t0 + duration)), tail, camera)
-            for t0, x0, h0, x1, h1, duration, tail in self.timeline.shooting_stars
-        ]
-        trails += [title.draw(t, camera, p["tone"]) for title in self.titles]
-        trails = [trail for trail in trails if trail is not None]
+        trails = self.trails(t, camera, p["tone"])
         bolt, flash = colors, 0.0
         for t0, drawing in self.bolts:
             u = t - t0
@@ -145,7 +132,7 @@ class Scene(scene.Scene):
         n = self.tick(t)
         hit = min(float(self.rhythm.kick[n]) * 0.50 + float(self.rhythm.snare[n]) * 0.10, 0.8)
         heat = self.level("heat", t)
-        camera = Camera(float(self.angles[n]), WATERLINE) if self.angles[n] else self.still_camera
+        camera = self.camera(n)
         p = dict(
             swell=self.level("swell", t), fire=self.level("fire", t), silt=self.level("silt", t), heat=heat, fury=smoothstep(0.89, 1.0, heat), hit=hit,
             wind=self.level("wind", t) / 3.7, wind_phase=float(self.wind_phases[n]), zoom=self.level("zoom", t), flow=float(self.flow[n]), angle=camera.angle,

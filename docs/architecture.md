@@ -52,6 +52,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | --- | --- |
 | `driver.py` | Stills, previews and whole songs, split between processes |
 | `scene.py` | `Scene`, the base of every background |
+| `night.py` | `NightScene`, the base of the backgrounds under the stars: sky, title and camera tilt |
 | `lyrics.py` | Computes the state of each word at an instant and composes the layer of the words and the layer of their reflection |
 | `word_shapes.py` | Turns the state of a word into pixels |
 | `word_looks.py` | Deformations, textures and ways of breaking apart, drawn by `kernels/looks.cu` |
@@ -70,19 +71,29 @@ A frame depends only on its time, except for the film grain. That is what allows
 
 ## Backgrounds
 
-Each folder of `backgrounds/` is a background, and its name is the value of `background` in `song.toml`. The one that exists, `eclipse_lake`, is organised like this:
+Each folder of `backgrounds/` is a background, and its name is the value of `background` in `song.toml`. `eclipse_lake` is organised like this:
 
 | File | Contents |
 | --- | --- |
 | `__init__.py` | What the rest of the program needs to know: `AREA` and `Timeline` |
 | `composition.py` | Height of the water, size of the disc and room for the title |
-| `timeline.py` | Curves, events and camera tilt |
+| `timeline.py` | Curves and events |
 | `palette.py` | Colours of each intensity |
 | `scene.py` | Composes each frame, with the reeds and the sparks |
 | `eclipse.py` | Corona, flames and prominences |
 | `water.py` | A spectral ocean surface that reflects everything above |
 | `shore.py` | Hills, forest and lightning |
 | `kernels/`, `assets/` | CUDA kernels and images that only this background uses |
+
+`blizzard_peaks` has the same `__init__.py`, `composition.py`, `timeline.py`, `palette.py` and `scene.py`, and these files of its own:
+
+| File | Contents |
+| --- | --- |
+| `terrain.py` | Raises and erodes the mountains and surveys what the camera sees of them, once, when the scene is created |
+| `blizzard.py` | Snow blown off the crests, ray-marched gusts of powder and flakes at every distance |
+| `trees.py` | Firs that bend with the wind |
+
+Both extend `NightTimeline`, which places the title and the shooting stars and tilts the camera, and `NightScene`, which draws them.
 
 ### Adding a background
 

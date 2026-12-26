@@ -18,8 +18,8 @@
 **Lyricly turns a song and its lyrics into a cinematic lyric video, rendered on your own GPU.**
 
 Give it an audio file and a text file. It finds when each word is sung, writes a script that decides how the words
-enter and leave, and renders a video of up to 4K at 60 fps: a total eclipse over a lake whose light, weather and
-water follow the intensity of the song.
+enter and leave, and renders a video of up to 4K at 60 fps: a total eclipse over a lake, or a summit in the snow,
+whose light and weather follow the intensity of the song.
 
 <p align="center">
   <img width="100%" alt="Four frames of the example, from the calm opening to the burning finale" src="docs/images/example.jpg" />
@@ -30,7 +30,8 @@ water follow the intensity of the song.
 - **Word by word** — Demucs isolates the voice, Whisper transcribes it and the real lyrics are aligned to it
 - **Automatic script** — Typefaces, rows, entrances and exits are chosen for you, in a text file you can edit
 - **Transitions with the mood of the song** — In the calm parts the words are written, float or fade slowly; in the intense ones they strike at once and explode
-- **A scene that reacts** — Waves, wind, fire, clouds and colour follow the sections of the song; drums, bass and voice move the light and the camera
+- **A scene that reacts** — Waves and fire, or wind and snow, follow the sections of the song along with the colour; drums, bass and voice move the light and the camera
+- **Two backgrounds** — An [eclipse over a lake](docs/configuration.md#eclipse_lake) and [mountains where a blizzard rises](docs/configuration.md#blizzard_peaks)
 - **A title in the stars** — A shooting star crosses the sky, its dust settles into the name of the song and the wind carries it away
 - **Words in the scene** — The corona lights them, the water reflects them, and a tag in the lyrics makes them burn, shatter, freeze, drip or turn to dust
 - **Procedural picture** — Everything except the silhouettes of the reeds is computed on the GPU, with no stock footage and no image generator
@@ -112,7 +113,7 @@ A verse of the script looks like this:
 [docs/configuration.md](docs/configuration.md) the settings, curves and events of each song.
 
 > [!NOTE]
-> - There is one background, the eclipse over the lake, always in 16:9. The code is ready to [add more](docs/architecture.md#adding-a-background).
+> - The picture is always 16:9. The code is ready to [add more backgrounds](docs/architecture.md#adding-a-background).
 > - The included typefaces are only sure to cover the Latin alphabet.
 > - Choirs, heavy vocal effects and very fast delivery may need corrections in `input/timing.json`.
 
@@ -121,7 +122,7 @@ A verse of the script looks like this:
 | Area     | Built with                                                                                       |
 | -------- | ------------------------------------------------------------------------------------------------ |
 | Analysis | Demucs for the voice and the drums, Whisper large-v3 through faster-whisper for the words        |
-| Picture  | PyTorch and CUDA kernels: ray-marched clouds, a spectral ocean surface and compositing in linear light    |
+| Picture  | PyTorch and CUDA kernels: ray-marched clouds, eroded mountains, a spectral ocean surface and compositing in linear light |
 | Text     | Pillow, with eleven open typefaces included                                                      |
 | Video    | FFmpeg, with H.264, or 10-bit H.265 or AV1, from NVENC ([options](docs/configuration.md#video-options)) |
 | Design   | A frame depends only on its time, except for the grain, so segments render in separate processes |

@@ -1,5 +1,21 @@
 """How a song evolves: the sections of its verses, and the curves and one-off events derived from them."""
 
+import math
+
+TILT_SPEED = math.radians(62) / 18
+MAX_TILT = 1.3
+RAMP = 8.0
+STAR_PATHS = (
+    (-1180, 610, 1180, 250, 2.3, 520),
+    (1180, 600, -1180, 380, 2.5, 460),
+    (-1180, 560, 1180, 655, 2.6, 420),
+    (1180, 620, -1180, 370, 2.5, 480),
+    (-1180, 560, 1180, 130, 2.4, 520),
+)
+FIRST_STAR = 3.4
+TITLE_TIME = 9.6
+MIN_TITLE_TIME = 6.0
+
 
 def group_sections(verses):
     """Merge consecutive verses of the same section into ``(name, start, end)`` spans."""
@@ -58,3 +74,46 @@ class Timeline:
 
     def place_events(self, verses, notes):
         """Give every event of ``EVENTS`` its automatic moments."""
+
+
+class NightTimeline(Timeline):
+    """A song that begins and ends looking at the stars: its title, its shooting stars and the tilt of the camera."""
+
+    EVENTS = {"title": 2, "shooting_stars": 7}
+
+    def place_events(self, verses, notes):
+        self.arrive = max(0.0, verses[0]["start"] - 0.41)
+        self.depart = verses[-1]["end"] + 2.55
+        self.title = self._place_title()
+        self.shooting_stars = self._place_stars()
+
+    def _place_title(self):
+        start = min(max(self.arrive - 7.8, 0.9), FIRST_STAR)
+        end = min(start + TITLE_TIME, self.arrive + 0.3)
+        return [(start, end)] if end - start >= MIN_TITLE_TIME else []
+
+    def _place_stars(self):
+        times = []
+        for start, end in ((self.title[0][0] if self.title else FIRST_STAR, self.arrive), (self.depart + 6.9, self.duration - 5.0)):
+            while start + 3.0 < end:
+                times.append(start)
+                start += 9.7
+        times += [a + 0.37 * (b - a) for name, a, b in self.spans if name in ("SOFT", "NORMAL") and b - a > 25]
+        return [(t, *STAR_PATHS[k % len(STAR_PATHS)]) for k, t in enumerate(sorted(times))]
+
+    def title_star(self, start):
+        """The shooting star that writes a title: the one that passes within a second of ``start``, or a new one."""
+        star = min(self.shooting_stars, key=lambda star: abs(star[0] - start), default=None)
+        if star is None or abs(star[0] - start) > 1:
+            star = (start, *STAR_PATHS[0])
+            self.shooting_stars.append(star)
+        return star
+
+    def tilt_at(self, t):
+        """Angle of the camera above the horizon: it comes down for the first verse and rises after the last."""
+        coming_down = t < self.arrive
+        elapsed = self.arrive - t if coming_down else max(t - self.depart, 0.0)
+        available = self.arrive if coming_down else self.duration - self.depart
+        speed = min(TILT_SPEED, MAX_TILT / max(available - RAMP / 2, 0.1))
+        u = min(elapsed / RAMP, 1.0)
+        return speed * (RAMP * (u**3 - u**4 / 2) + max(elapsed - RAMP, 0.0))
