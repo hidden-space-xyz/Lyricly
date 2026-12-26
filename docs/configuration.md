@@ -26,6 +26,7 @@ title = "My song"
 audio = "song.wav"
 language = "en"
 background = "eclipse_lake"
+calm = true
 
 [vocals]
 start = 22.4
@@ -38,6 +39,7 @@ end = 181.0
 | `language` | Language code of the lyrics; detected when omitted |
 | `background` | Background of the video: `eclipse_lake`, a total eclipse over a lake, which is the default, or `blizzard_peaks`, a summit in the snow where a blizzard rises |
 | `linger` | Seconds that the words with an effect can stay after their verse, so that the effect is seen, unless the next verse needs their place; 0 when omitted. Some effects take a little longer by themselves |
+| `calm` | `true` to keep the movement of the words to a minimum: each verse leaves as a whole and the words are written one at a time. `false` when omitted; `lyricly new` sets it to `true` |
 | `vocals.start`, `vocals.end` | Start of the first word and end of the last one, when the analysis gets them wrong. They are applied by `analyze` |
 
 ### Curves

@@ -1,7 +1,8 @@
 """How the words of a verse leave, from the calmest to the most violent.
 
 Each function receives the progress ``s`` of the exit, from 0 to 1, and returns the opacity of the word. The trait
-``duration`` is the time that it takes in a normal section, in seconds.
+``duration`` is the time that it takes in a normal section, in seconds, and ``sudden`` tells that it clears the place of
+the word at once.
 """
 
 import math
@@ -9,7 +10,7 @@ import math
 from ..easing import ease_out, smoothstep
 from .registry import Registry
 
-EXITS = Registry(duration=0.30)
+EXITS = Registry(duration=0.30, sudden=False)
 
 
 @EXITS.add()
@@ -133,7 +134,7 @@ def ash(p, q, s):
     return 1 - smoothstep(0.70, 1.0, s)
 
 
-@EXITS.add(duration=0.42)
+@EXITS.add(duration=0.42, sudden=True)
 def glass(p, q, s):
     """Break into shards."""
     q["shards"] += 1.8 * ease_out(s)
@@ -170,7 +171,7 @@ def erupt(p, q, s):
     return 1 - smoothstep(0.45, 1.0, s)
 
 
-@EXITS.add(duration=0.62)
+@EXITS.add(duration=0.62, sudden=True)
 def burst(p, q, s):
     """Swell, white-hot, and explode into sparks."""
     swell = smoothstep(0.0, 0.12, s)

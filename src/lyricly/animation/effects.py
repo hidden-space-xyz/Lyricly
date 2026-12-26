@@ -798,11 +798,11 @@ def mirror(p, q, now):
 
 @EFFECTS.add(linger=0.3)
 def miss(p, q, now):
-    """Lose one letter, which falls and leaves its gap."""
+    """Lose one letter, which fades and leaves its gap."""
     count = sum(letter.isalpha() for letter in p["text"])
-    gap, d = (count // 2 / count, (count // 2 + 1) / count), max(0.0, now.after - 0.02)
-    if d:
-        q["echoes"] += [(0.0, 640 * d**2, 1 - smoothstep(0.35, 0.60, d), 1.0, 0.0, {"part": ("inside", *gap), "rot": 55 * d})]
+    gap, u = (count // 2 / count, (count // 2 + 1) / count), smoothstep(-0.05, 0.75, now.after)
+    if u:
+        q["echoes"] += [(0.0, 0.22 * p["x_height"] * u, 1 - u, 1.0, 7.0 * u, {"part": ("inside", *gap)})]
         q["part"] = "outside", *gap
 
 

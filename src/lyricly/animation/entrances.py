@@ -15,8 +15,8 @@ ENTRANCES = Registry()
 
 @ENTRANCES.add()
 def write(p, q, now):
-    """Draw the word stroke by stroke, as if someone were writing it."""
-    d = now.since
+    """Draw the word stroke by stroke, as if someone were writing it; in a calm song, one word at a time."""
+    d = now.t - p["start"] if now.verse["calm"] else now.since
     if p["kind"] == "shout":
         return pop_in(q, d + 0.06, 0.18, 1.18)
     q["write"] = 0.0, min(1.0, max(0.0, (d + 0.07) / min(0.60, max(0.24, 0.95 * (p["end"] - p["start"])))))

@@ -8,7 +8,7 @@ import torch.nn.functional as F
 
 from ..animation import EFFECTS, ENTRANCES, EXITS
 from ..animation.motion import impact, Moment
-from ..animation.tempo import PACE, schedule_exits
+from ..animation.tempo import leave_together, PACE, schedule_exits
 from ..easing import mix, smoothstep
 from ..errors import LyriclyError
 from ..geometry import frame
@@ -30,6 +30,7 @@ class Lyrics:
             following = self.verses[k + 1]["start"] if k + 1 < len(self.verses) else math.inf
             v["leave"] = following - 0.12 if following - v["end"] < 1.0 else v["end"] + 1.05
             v["intense"] = v["section"] in ("INTENSE", "VERY INTENSE")
+            v["calm"] = project.calm
             v["focus"] = next((p for p in v["words"] if p["effect"] == "focus"), None)
             for p, q in zip(v["words"], d):
                 img = read_png(project.words / q["file"]).float()[None, None] / 255
@@ -39,13 +40,14 @@ class Lyrics:
                 p.update(cx=q["cx"], y=q["y"], base=q["base"] * q["scale"], x_height=q["x_height"], unit=q["x_height"] / 46, pivot=0.62 * q["x_height"], tilt=q["tilt"], line=q["line"])
                 p["seed"] = (p["start"] * 7.31) % 1
                 p["measures"] = measure(p)
+                p["exit"] = v["exits"][p["half"]]
                 p["linger"] = max(EFFECTS[p["effect"]].linger, project.linger) if p["effect"] else 0.0
             v["half_end"] = max(p["end"] for p in v["words"] if p["half"] == 0)
             v["rows"] = {r: min(p["start"] for p in v["words"] if p["line"] == r) for r in sorted({p["line"] for p in v["words"]})}
             for p in v["words"]:
                 p["side"] = -1 if list(v["rows"]).index(p["line"]) % 2 == 0 else 1
         for v, following in zip(self.verses, [*self.verses[1:], None]):
-            schedule_exits(v, following)
+            (leave_together if project.calm else schedule_exits)(v, following)
             v["gone"] = max(p["exit_start"] + p["exit_duration"] for p in v["words"])
 
     def find(self, effect):
@@ -98,7 +100,7 @@ class Lyrics:
                     q["blur"] += 4.5 * focus
                     q["alpha"] *= 1 - 0.42 * focus
                 if s > 0:
-                    q["alpha"] *= EXITS[v["exits"][p["half"]]](p, q, s)
+                    q["alpha"] *= EXITS[p["exit"]](p, q, s)
                 if v["invisible"] and p["half"] == 0:
                     vanish = smoothstep(0.05, 0.75, t - v["half_end"])
                     q["mirror_alpha"] = 1.0 / max(1 - 0.94 * vanish, 0.06)

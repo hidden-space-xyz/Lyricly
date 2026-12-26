@@ -39,55 +39,57 @@ They go before the words, in any order, and are all optional.
 
 The same transition is slower in a soft section and faster in an intense one. In the calm sections the words also leave one after another, and in the intense ones all the words of a row leave at once. A word that is in the way of the next verse leaves in time, however little time there is.
 
-`lyricly script` chooses them from a different list for each intensity, but any of them can be used in any section.
+In a [calm](configuration.md#songtoml) song, which is what `lyricly new` creates, a verse leaves as a whole instead, except for the rows that are in the way of the next one, which go a little before. In the intense sections all of it breaks at once when the next verse arrives. The words are also written one at a time.
+
+`lyricly script` keeps to a few for each intensity, so that the movement does not distract from the lyrics: handwriting and soft blurs in the calm sections, and blows, fractures and explosions in the intense ones. The rest are there to be chosen by hand, and any of them can be used in any section.
 
 | Entrance | The word… | Chosen when it is |
 | --- | --- | --- |
 | `write` | is drawn stroke by stroke, as if someone were writing it | soft |
-| `mist` | condenses out of the mist | soft, normal |
-| `drift` | floats down like a feather | soft |
-| `phrase` | appears with its whole row and lights up when it is sung | soft, normal |
-| `emerge` | rises from the water | soft |
-| `water` | settles like a reflection | soft, normal |
-| `dust` | comes together out of dust | soft |
-| `hollow` | shows its outline and fills up | soft |
-| `threads` | weaves itself out of loose threads | soft |
-| `pop` | swells into place | normal |
-| `slide` | slides in from one side | normal |
-| `rise` | comes up from behind its line | normal |
-| `turn` | swings around its vertical axis | normal |
-| `roll` | tips up around its horizontal axis | normal |
-| `slam` | hits the picture from the front | intense, very intense |
-| `charge` | hits the picture with its whole row | intense, very intense |
-| `gust` | arrives carried by the wind | intense |
-| `whip` | shoots in from one side and springs back | intense, very intense |
+| `mist` | condenses out of the mist | soft |
+| `drift` | floats down like a feather | — |
+| `phrase` | appears with its whole row and lights up when it is sung | normal |
+| `emerge` | rises from the water | — |
+| `water` | settles like a reflection | — |
+| `dust` | comes together out of dust | — |
+| `hollow` | shows its outline and fills up | — |
+| `threads` | weaves itself out of loose threads | — |
+| `pop` | swells into place | — |
+| `slide` | slides in from one side | — |
+| `rise` | comes up from behind its line | — |
+| `turn` | swings around its vertical axis | — |
+| `roll` | tips up around its horizontal axis | — |
+| `slam` | hits the picture from the front | intense |
+| `charge` | hits the picture with its whole row | — |
+| `gust` | arrives carried by the wind | — |
+| `whip` | shoots in from one side and springs back | — |
 | `glass` | snaps together out of shards | intense |
-| `flash` | appears whole and white-hot, and cools down | intense, very intense |
-| `erupt` | shoots up from below | very intense |
-| `ash` | is born from its embers | very intense |
+| `flash` | appears whole and white-hot, and cools down | very intense |
+| `erupt` | shoots up from below | — |
+| `ash` | is born from its embers | — |
 | `quake` | appears whole, shaking until it settles | very intense |
 
 | Exit | The word… | Chosen when it is |
 | --- | --- | --- |
 | `mist` | dissolves into mist | soft, normal |
-| `write` | vanishes stroke by stroke | soft |
-| `drift` | floats away like smoke | soft |
-| `ink` | curls up and fades like ink in water | soft |
-| `water` | sinks rippling | soft |
-| `dust` | turns to dust | soft |
-| `hollow` | leaves only its outline | soft |
-| `threads` | unravels | soft, normal |
-| `fall` | falls out of focus | normal |
-| `slide` | slides out to one side | normal |
-| `sink` | goes down behind its line | normal |
-| `turn` | swings around its vertical axis | normal |
-| `roll` | tips over around its horizontal axis | normal |
-| `wind` | is carried away by the wind | intense |
-| `ash` | burns away | normal, intense, very intense |
+| `write` | vanishes stroke by stroke | — |
+| `drift` | floats away like smoke | — |
+| `ink` | curls up and fades like ink in water | — |
+| `water` | sinks rippling | — |
+| `dust` | turns to dust | normal |
+| `hollow` | leaves only its outline | — |
+| `threads` | unravels | — |
+| `fall` | falls out of focus | — |
+| `slide` | slides out to one side | — |
+| `sink` | goes down behind its line | — |
+| `turn` | swings around its vertical axis | — |
+| `roll` | tips over around its horizontal axis | — |
+| `wind` | is carried away by the wind | — |
+| `ash` | burns away | — |
 | `glass` | breaks into shards | intense, very intense |
-| `whip` | recoils and is yanked out | intense |
-| `implode` | collapses into a point of light | intense, very intense |
-| `erupt` | shoots upwards | intense, very intense |
+| `whip` | recoils and is yanked out | — |
+| `implode` | collapses into a point of light | — |
+| `erupt` | shoots upwards | — |
 | `burst` | explodes into sparks | intense, very intense |
 
 ## Word tags
@@ -177,7 +179,7 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `metal` | turns into steel |
 | `mirage` | shimmers in the distance until it is hardly there |
 | `mirror` | sees its own reflection |
-| `miss` | loses one letter, which leaves its gap |
+| `miss` | loses one letter, which fades and leaves its gap |
 | `multiply` | scatters small copies all around |
 | `open` | opens like a door |
 | `pierce` | is run through by a spear of light |

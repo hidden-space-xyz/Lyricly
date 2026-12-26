@@ -14,6 +14,7 @@ SETTINGS = {
     "language": str,
     "background": str,
     "linger": (int, float),
+    "calm": bool,
     "vocals": dict,
     "curves": dict,
     "events": dict,
@@ -40,6 +41,7 @@ class Project:
         self.language = data.get("language") or None
         self.background = load_background(data.get("background", DEFAULT_BACKGROUND))
         self.linger = data.get("linger", 0.0)
+        self.calm = data.get("calm", False)
         self.vocal_start = data.get("vocals", {}).get("start")
         self.vocal_end = data.get("vocals", {}).get("end")
         self.curves = data.get("curves", {})
@@ -120,7 +122,7 @@ def create_project(folder, audio, lyrics, title=None, language=None):
     for source, copy in ((audio, target), (lyrics, inputs / "lyrics.txt")):
         if source.resolve() != copy.resolve():
             shutil.copyfile(source, copy)
-    settings = [f"title = {json.dumps(title or folder.name, ensure_ascii=False)}", f'audio = "{target.name}"']
+    settings = [f"title = {json.dumps(title or folder.name, ensure_ascii=False)}", f'audio = "{target.name}"', "calm = true"]
     if language:
         settings.append(f"language = {json.dumps(language)}")
     (inputs / "song.toml").write_text("\n".join(settings) + "\n", encoding="utf-8")

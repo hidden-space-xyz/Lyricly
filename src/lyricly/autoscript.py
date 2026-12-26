@@ -11,23 +11,23 @@ MOST_ROWS = 4
 KICK_WEIGHT = 0.12
 STYLES = {
     "SOFT": {
-        "in": ("write", "mist", "drift", "hollow", "phrase", "water", "write/mist", "dust", "emerge", "threads"),
-        "out": ("mist", "dust", "write", "water", "drift", "hollow", "ink", "threads", "mist/drift"),
+        "in": ("write", "mist"),
+        "out": ("mist",),
         "font": ("alexbrush", "cormorant", "caslon", "allura/cormorant", "parisienne/cormorant", "caslon"),
     },
     "NORMAL": {
-        "in": ("rise", "phrase", "slide", "turn", "mist", "pop", "roll", "water", "slide/rise"),
-        "out": ("sink", "fall", "slide", "threads", "roll", "mist", "turn", "ash"),
+        "in": ("phrase",),
+        "out": ("mist", "dust"),
         "font": ("caslon", "lora/cormorant", "cormorant/allura", "playfair/lora", "greatvibes/cormorant"),
     },
     "INTENSE": {
-        "in": ("slam", "whip", "flash", "gust", "glass", "charge", "flash/slam"),
-        "out": ("burst", "wind", "glass", "whip", "ash", "burst/whip", "erupt", "implode"),
+        "in": ("slam", "glass"),
+        "out": ("glass", "burst"),
         "font": ("playfair", "bodoni", "playfair/bodoni", "bodoni/playfair"),
     },
     "VERY INTENSE": {
-        "in": ("flash", "quake", "slam", "erupt", "ash", "whip", "charge"),
-        "out": ("burst", "glass", "erupt/burst", "implode", "burst", "ash"),
+        "in": ("quake", "flash"),
+        "out": ("burst", "glass"),
         "font": ("playfair-black", "bodoni-black", "bodoni-black/playfair-black"),
     },
 }
@@ -90,7 +90,7 @@ def classify_stanzas(verses, timing, energy, kicks, fps=60):
 def write_script(lyrics, timing, energy, kicks):
     """Return the text of a complete script for the given lyrics.
 
-    Each section goes through its own entrances and exits, in lists of different lengths so that the pairs change.
+    Each section takes turns with its own entrances and exits, which are few so that the lyrics keep one language.
     """
     verses = parse_lyrics(lyrics)
     words = [[word["text"] for word in verse["words"]] for verse in verses]
