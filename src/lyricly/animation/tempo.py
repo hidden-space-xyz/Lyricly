@@ -25,7 +25,7 @@ def schedule_exits(verse, following):
 
     The rows leave from top to bottom and, in the calm sections, their words leave one after another. A word that is
     in the way of the ``following`` verse goes before it arrives, as slowly as the time since it was sung allows. The
-    words with an effect stay as long as possible, so that it can be seen.
+    words with an effect stay as long as possible, so that it can be seen, and can linger after the verse.
     """
     pace, cascade = PACE[verse["section"]], CASCADE[verse["section"]]
     rows = arrivals(following) if following else []
@@ -37,6 +37,6 @@ def schedule_exits(verse, following):
             early = 0.0 if p["effect"] else cascade * (1 - k / max(len(words) - 1, 1))
             top, bottom = p["y"] - 1.25 * p["x_height"], p["y"] + 0.45 * p["x_height"]
             deadline = min((free for a, b, free in rows if top < b and bottom > a), default=float("inf"))
-            start = min(verse["leave"] - 0.27 * pace * (1 - line), deadline - (quick if p["effect"] else duration)) - early
+            start = min(verse["leave"] + (p["linger"] or -0.27 * pace * (1 - line)), deadline - (quick if p["effect"] else duration)) - early
             p["exit_start"] = max(start, min(p["end"] + DWELL, max(deadline - quick, p["end"]), verse["leave"]))
             p["exit_duration"] = min(duration, max(deadline - p["exit_start"], quick))

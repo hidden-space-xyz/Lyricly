@@ -402,6 +402,165 @@ class Blast(Look):
         return float(q["blast"]), gaussian_blur(canvas[None], 0.6, 0.6) + 0.5 * gaussian_blur(canvas[None], 2.6, 2.6)
 
 
+class Arc(Look):
+    """The line of the word curved like a smile or, when it is negative, sagging at its ends. It is a length."""
+
+    key, stages = "arc", ("bend",)
+
+    def margins(self, p, q):
+        return 0.0, 0.0, abs(q["arc"]), abs(q["arc"])
+
+
+class Hop(Look):
+    """A bump that runs along the letters and makes them jump. It is a length."""
+
+    key, stages = "hop", ("bend",)
+
+    def margins(self, p, q):
+        return 0.0, 0.0, q["hop"], 0.0
+
+
+class Voice(Look):
+    """The letters stretched up and down like the wave of a voice."""
+
+    key, stages = "voice", ("bend",)
+
+    def margins(self, p, q):
+        return 0.0, 0.0, 1.2 * p["x_height"] * q["voice"], 0.9 * p["x_height"] * q["voice"]
+
+
+class Jaws(Look):
+    """The two halves of the word apart, with teeth in between. It is the length that each one moves."""
+
+    key, stages = "jaws", ("bend",)
+
+    def margins(self, p, q):
+        return 0.0, 0.0, q["jaws"], q["jaws"]
+
+
+class Tiles(Look):
+    """The word cut into columns: how much they have locked together, or how much they are scrambled."""
+
+    key, stages, neutral = "tiles", ("bend",), ("locked", 1.0)
+
+    def margins(self, p, q):
+        return 0.0, 0.0, 0.8 * p["x_height"], 0.8 * p["x_height"]
+
+    def values(self, p, q, patch):
+        kind, amount = q["tiles"]
+        return float(amount), int(kind == "locked")
+
+
+class Flood(Look):
+    """Water that rises over the word."""
+
+    key, stages = "flood", ("bend", "tint")
+
+    def margins(self, p, q):
+        return (0.5 * p["x_height"],) * 4
+
+
+class Pierce(Look):
+    """A spear of light that goes through the word and leaves it open."""
+
+    key, stages = "pierce", ("bend", "tint")
+
+    def margins(self, p, q):
+        return 2.6 * p["x_height"], 2.6 * p["x_height"], 0.0, 0.0
+
+
+class Forget(Look):
+    """The letters going out here and there."""
+
+    key, stages = "forget", ("tint",)
+
+
+class Snow(Look):
+    """Snow that settles on the letters."""
+
+    key, stages = "snow", ("tint",)
+
+    def margins(self, p, q):
+        return 0.0, 0.0, 0.25 * p["x_height"], 0.0
+
+    def values(self, p, q, patch):
+        return float(q["snow"]), patch.ink.clone(memory_format=torch.contiguous_format)
+
+
+class Bury(Look):
+    """A drift of snow that swallows the lower part of the word."""
+
+    key, stages = "bury", ("tint",)
+
+    def margins(self, p, q):
+        return 0.9 * p["x_height"], 0.9 * p["x_height"], 0.0, 0.45 * p["x_height"]
+
+
+class Chain(Look):
+    """A steel chain that closes over the word and, after that, how much it has broken."""
+
+    key, stages, neutral = "chain", ("tint",), (0.0, 0.0)
+
+    def margins(self, p, q):
+        fall = p["x_height"] * q["chain"][1]
+        return 0.9 * p["x_height"] + 2 * fall, 0.9 * p["x_height"] + 2 * fall, 0.3 * p["x_height"], 0.3 * p["x_height"] + 9 * fall
+
+    def values(self, p, q, patch):
+        return tuple(map(float, q["chain"]))
+
+
+class Circle(Look):
+    """A red pen that draws a circle around the word."""
+
+    key, stages = "circle", ("tint",)
+
+    def margins(self, p, q):
+        return (0.85 * p["x_height"],) * 4
+
+
+class Stamp(Look):
+    """A rubber stamp that falls on the word: its frame and its worn red ink."""
+
+    key, stages = "stamp", ("tint",)
+
+    def margins(self, p, q):
+        room = 0.45 * p["x_height"] + (p["width"] * 0.5 + 0.4 * p["x_height"]) * 0.9 * (1 - q["stamp"] ** 2)
+        return room, room, 0.8 * p["x_height"], 0.9 * p["x_height"]
+
+
+class Scan(Look):
+    """A line of light that measures the word and leaves a ruler below."""
+
+    key, stages = "scan", ("tint",)
+
+    def margins(self, p, q):
+        return 0.5 * p["x_height"], 0.6 * p["x_height"], 0.3 * p["x_height"], 0.7 * p["x_height"]
+
+
+class Metal(Look):
+    """Brushed steel crossed by a sheen."""
+
+    key, stages = "metal", ("tint",)
+
+
+class Spotlight(Look):
+    """The word in the dark under a round light: its strength, and where it is, at a fraction of the width."""
+
+    key, stages, neutral = "spotlight", ("tint",), (0.0, 0.0)
+
+    def margins(self, p, q):
+        return (1.2 * p["x_height"],) * 4
+
+    def values(self, p, q, patch):
+        return tuple(map(float, q["spotlight"]))
+
+
+class Candle(Look):
+    """The light of a candle below the word."""
+
+    key, stages = "candle", ("tint",)
+
+
 class Stain(Look):
     """Ink that spreads through paper."""
 
@@ -412,5 +571,6 @@ class Stain(Look):
 
 
 LOOKS = (
-    Cover, Ripple, Plume, Wave, Drip, Cut, Open, Crack, Claw, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Strike, Shine, Dust, Blast, Stain,
+    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Candle,
+    Spotlight, Strike, Shine, Forget, Snow, Bury, Chain, Circle, Stamp, Scan, Dust, Blast, Stain,
 )

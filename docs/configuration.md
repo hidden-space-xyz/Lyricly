@@ -37,6 +37,7 @@ end = 181.0
 | `title` | Title shown at the beginning and in the metadata of the video; the name of the folder when omitted |
 | `language` | Language code of the lyrics; detected when omitted |
 | `background` | Background of the video: `eclipse_lake`, a total eclipse over a lake, which is the default, or `blizzard_peaks`, a summit in the snow where a blizzard rises |
+| `linger` | Seconds that the words with an effect can stay after their verse, so that the effect is seen, unless the next verse needs their place; 0 when omitted. Some effects take a little longer by themselves |
 | `vocals.start`, `vocals.end` | Start of the first word and end of the last one, when the analysis gets them wrong. They are applied by `analyze` |
 
 ### Curves

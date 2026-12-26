@@ -128,7 +128,12 @@ extern "C" __global__ void blend(
     if (word_rows) {
         int shadow_size = shadow_rows * shadow_columns;
         float dx = (px - CX) / rig[9], dy = (py - PIVOT) / rig[9], wx = CX + dx * rig[10] + dy * rig[11] + rig[12], wy = PIVOT + dy * rig[10] - dx * rig[11] + rig[13];
-        if (wy < FLOOR) {
+        if (wy > FLOOR) {
+            float down = wy - FLOOR, reach = FLOOR - 26 - 2.6f * down;
+            Color shine = sample_image(cast, shadow_rows, shadow_columns, wx * shadow_columns / W, reach * DENSITY / 4);
+            scene = scene + shine * (0.085f * smoothstep(2.0f, 26.0f, down) * expf(-down / 85));
+        }
+        if (wy < WORDS_END) {
             float letter[4], above = sample_plane(shadows, shadow_rows, shadow_columns, wx * shadow_columns / W, wy * DENSITY / 4), sx = wx * DENSITY, sy = wy * DENSITY;
             sample_words(words, word_rows, columns, sx, sy, letter);
             ink = letter[3];
@@ -140,12 +145,8 @@ extern "C" __global__ void blend(
             float grain = 0.95f + 0.05f * tanhf(1.5f * sample_noise(n3, wx / 610, wy / 330));
             Color lettering = rgb(letter[0], letter[1], letter[2]) * mix(white, tint, 0.14f) * (1.02f * grain * (1 + 0.34f * clamp(facing, -1.0f, 0.0f)));
             lettering = lettering + (tone * light + LIGHTNING * (0.8f * flash)) * (saturate(facing) * (0.18f + 0.75f * expf(-r / 330)) * ink * 0.50f);
-            float shade = 1 - (0.80f - 0.25f * fminf(flash, 1.0f)) * smoothstep(0.0f, 0.30f, above);
+            float shade = 1 - (0.80f - 0.25f * fminf(flash, 1.0f)) * smoothstep(0.0f, 0.30f, above) * smoothstep(WORDS_END, FLOOR + 10.0f, wy);
             scene = scene * (shade * (1 - ink * 0.97f)) + lettering * 0.97f;
-        } else {
-            float down = wy - FLOOR, reach = FLOOR - 26 - 2.6f * down;
-            Color shine = sample_image(cast, shadow_rows, shadow_columns, wx * shadow_columns / W, reach * DENSITY / 4);
-            scene = scene + shine * (0.085f * smoothstep(2.0f, 26.0f, down) * expf(-down / 85));
         }
     }
     store(output, size, index, scene);

@@ -7,7 +7,7 @@ import torch
 import torch.nn.functional as F
 
 from ..animation import EFFECTS, ENTRANCES, EXITS
-from ..animation.motion import Moment
+from ..animation.motion import impact, Moment
 from ..animation.tempo import PACE, schedule_exits
 from ..easing import mix, smoothstep
 from ..errors import LyriclyError
@@ -39,6 +39,7 @@ class Lyrics:
                 p.update(cx=q["cx"], y=q["y"], base=q["base"] * q["scale"], x_height=q["x_height"], unit=q["x_height"] / 46, pivot=0.62 * q["x_height"], tilt=q["tilt"], line=q["line"])
                 p["seed"] = (p["start"] * 7.31) % 1
                 p["measures"] = measure(p)
+                p["linger"] = max(EFFECTS[p["effect"]].linger, project.linger) if p["effect"] else 0.0
             v["half_end"] = max(p["end"] for p in v["words"] if p["half"] == 0)
             v["rows"] = {r: min(p["start"] for p in v["words"] if p["line"] == r) for r in sorted({p["line"] for p in v["words"]})}
             for p in v["words"]:
@@ -70,6 +71,7 @@ class Lyrics:
         for v in self.verses:
             if not v["start"] - 1.0 < t < v["gone"]:
                 continue
+            blows = [(p, EFFECTS[p["effect"]]) for p in v["words"] if p["effect"] and EFFECTS[p["effect"]].blow is not None]
             focus = 0.0 if v["focus"] is None else smoothstep(-0.05, 0.3, t - v["focus"]["start"])
             for p in v["words"]:
                 s = max(0.0, (t - p["exit_start"]) / p["exit_duration"])
@@ -89,6 +91,9 @@ class Lyrics:
                     q["light"] *= mix(1.0, 0.86, smoothstep(0.05, 0.6, t - p["end"]))
                 if not v["intense"]:
                     q["dy"] += 1.8 * math.sin(t * 0.9 + p["cx"] * 0.0035)
+                for source, striker in blows:
+                    if source is not p:
+                        impact(q, Moment(t, source, v).after - striker.blow, 6.0, p["seed"])
                 if focus and p is not v["focus"]:
                     q["blur"] += 4.5 * focus
                     q["alpha"] *= 1 - 0.42 * focus
@@ -100,7 +105,11 @@ class Lyrics:
                     q["alpha"] *= 1 - 0.94 * vanish
                 if q["alpha"] < 0.004:
                     continue
-                drawings = [(self.shapes.trace(p, {**q, "dx": q["dx"] + ex, "dy": q["dy"] + ey, "blur": q["blur"] + 1.2}, t), q["alpha"] * ea, q["alpha"] * ea) for ex, ey, ea in q["echoes"]]
+                drawings = []
+                for ex, ey, ea, *more in q["echoes"]:
+                    scale, blur = more or (1.0, 1.2)
+                    ghost = {**q, "dx": q["dx"] + ex, "dy": q["dy"] + ey, "sx": q["sx"] * scale, "sy": q["sy"] * scale, "blur": q["blur"] + blur}
+                    drawings.append((self.shapes.trace(p, ghost, t), q["alpha"] * ea, q["alpha"] * ea))
                 drawings.append((self.shapes.trace(p, q, t), q["alpha"], min(1.0, q["alpha"] * q["mirror_alpha"])))
                 for drawing, alpha, mirror_alpha in drawings:
                     if drawing:

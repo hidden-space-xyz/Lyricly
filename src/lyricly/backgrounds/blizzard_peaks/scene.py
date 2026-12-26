@@ -10,7 +10,7 @@ from ...render.core import DEVICE, downsample, gaussian_blur
 from ...render.night import blend_colors, NightScene
 from ...render.sky import lightning_bolt
 from .blizzard import Blizzard, PLUME_STEP, PLUME_TOP
-from .composition import HORIZON, title_width
+from .composition import HORIZON, title_width, WORDS_END
 from .kernels import load
 from .palette import COLORS, stage
 from .rig import Rig, wander
@@ -26,6 +26,7 @@ class Scene(NightScene):
     """The mountains at night, with the camera on the snow in front of them."""
 
     HORIZON = HORIZON
+    WORDS_END = WORDS_END
     TITLE_WIDTH = staticmethod(title_width)
 
     def __init__(self, project, verses, timeline):

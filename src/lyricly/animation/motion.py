@@ -16,7 +16,7 @@ class Moment:
         self.t, self.verse = t, verse
         self.since = (t - (verse["start"] if p["effect"] == "early" else p["start"])) / pace
         self.row = (t - verse["rows"][p["line"]]) / pace
-        self.after = t - min(p["end"], max(p["start"] + 0.16, verse["leave"] - 0.62))
+        self.after = t - min(p["end"], max(p["start"] + 0.16, verse["leave"] + p["linger"] - 0.62))
 
 
 def pop_in(q, d, duration, initial, blur=0.0):

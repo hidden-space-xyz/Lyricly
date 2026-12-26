@@ -15,16 +15,18 @@ class Scene:
     """Everything on screen, drawn one frame at a time.
 
     Each background extends it with ``draw``, which returns the picture of an instant in linear light. ``HORIZON`` is
-    the height of the frame at which the distance vanishes.
+    the height of the frame at which the distance vanishes, and ``WORDS_END`` the one that the words never pass, which
+    is the floor of their area when it is not set.
     """
 
     HORIZON = H
+    WORDS_END = None
 
     def __init__(self, project, verses, timeline):
         self.timeline, self.curves = timeline, timeline.curves
         self.ticks = int(timeline.duration * TICKS) + 40
         self.n1, self.n2, self.n3 = noise(3), noise(11), noise(29, exponent=1.42)
-        self.lyrics = Lyrics(project, verses, self.n3, self.n1, project.background.AREA.floor)
+        self.lyrics = Lyrics(project, verses, self.n3, self.n1, self.WORDS_END or project.background.AREA.floor)
         with np.load(project.require(project.features, "analyze")) as features:
             self.rhythm = Rhythm(features, self.ticks)
         self.lens = Lens(self.n3, self.HORIZON)

@@ -327,3 +327,232 @@ LOOK(stain_finish, double amount, Image halo) {
     float spread = halo[index] * (1 + 0.45f * sample_noise(n3, x / 300 + p.seed, y / 300));
     ink[index] = fmaxf(ink[index], 0.80f * smoothstep(0.60f - 0.46f * u, 0.74f - 0.46f * u, spread) * u);
 }
+
+
+#define SNOW rgb(1.00f, 1.07f, 1.16f)
+#define SNOW_SHADE rgb(0.26f, 0.33f, 0.44f)
+#define RED_INK rgb(0.92f, 0.105f, 0.075f)
+#define BEAM rgb(0.72f, 1.02f, 1.24f)
+#define STEEL rgb(0.80f, 0.88f, 0.98f)
+
+static __device__ __forceinline__ float toss(float k) {
+    float v = sinf(k * 127.1f + 311.7f) * 43758.547f;
+    return v - floorf(v);
+}
+
+static __device__ __forceinline__ float inside(const Word& p, float x, float reach) { return smoothstep(-reach, 0.0f, x) * smoothstep(p.width + reach, p.width, x); }
+
+LOOK(arc_bend, double amount) {
+    PATCH
+    float s = clamp((x - p.width / 2) / (p.width / 2), -1.2f, 1.2f);
+    place[size + index] = y + u * (s * s - 0.33f);
+}
+
+LOOK(hop_bend, double amount) {
+    PATCH
+    float lift = fmaxf(sinf(x / (0.95f * p.x_height) - 8.5f * t), 0.0f);
+    place[size + index] = y + u * lift * lift;
+}
+
+LOOK(voice_bend, double amount) {
+    PATCH
+    float k = x / p.x_height, wave = sinf(2.6f * k + 9 * t) * sinf(1.1f * k - 5.3f * t + 1) + 0.30f * sinf(4.7f * k - 13 * t);
+    float middle = p.base - 0.48f * p.x_height;
+    place[size + index] = middle + (y - middle) / (1 + 0.62f * u * wave);
+}
+
+LOOK(jaws_bend, double amount) {
+    PATCH
+    float tooth = fabsf(wrap(x / (0.42f * p.x_height)) - 0.5f) * 2, middle = p.base - (0.38f + 0.20f * tooth) * p.x_height;
+    place[size + index] = y < middle - u ? y + u : y > middle + u ? y - u : -999.0f;
+}
+
+LOOK(tiles_bend, double amount, int locking) {
+    PATCH
+    float cell = 0.52f * p.x_height, k = floorf(x / cell), count = ceilf(p.width / cell);
+    if (locking) {
+        float v = saturate(u * (count + 2.5f) / 2.5f - k / 2.5f), rest = (1 - v) * (1 - v);
+        place[size + index] = y + (toss(k + 3) > 0.5f ? 1.0f : -1.0f) * (0.30f + 0.45f * toss(k)) * p.x_height * rest;
+        return;
+    }
+    float beat = 6 * t + toss(k), now = floorf(beat), ease = smoothstep(0.0f, 0.45f, beat - now);
+    float shift = mix(toss(k * 7 + now - 1), toss(k * 7 + now), ease) - 0.5f;
+    place[index] = x + cell * roundf(1.4f * (toss(k + 11) - 0.5f) * 2) * (u > 0.45f ? 1.0f : 0.0f);
+    place[size + index] = y + 0.85f * u * p.x_height * shift;
+}
+
+static __device__ __forceinline__ float surface(const Word& p, float x, float t, float u) {
+    return mix(p.base + 0.42f * p.x_height, p.base - 1.45f * p.x_height, u) + 0.055f * p.x_height * (sinf(x / (0.42f * p.x_height) + 3.4f * t) + 0.6f * sinf(x / (0.19f * p.x_height) - 4.7f * t));
+}
+
+LOOK(flood_bend, double amount) {
+    PATCH
+    float under = smoothstep(0.0f, 0.25f * p.x_height, y - surface(p, x, t, u));
+    place[index] = x + under * p.unit * (2.6f * sinf(y / (0.17f * p.x_height) + 5.2f * t) + 1.5f * sinf(y / (0.09f * p.x_height) - 3.7f * t));
+}
+
+LOOK(flood_tint, double amount) {
+    PATCH
+    float depth = y - surface(p, x, t, u), under = smoothstep(-1.0f, 1.5f, depth), film = expf(-square(depth / (0.018f * p.x_height))) * inside(p, x, 0.35f * p.x_height);
+    float caustic = 0.75f + 0.45f * smoothstep(0.2f, 1.6f, sample_noise(n1, x / 260 + 0.06f * t, y / 180 - 0.11f * t));
+    Color c = pixel(color, size, index);
+    c = mix(c, c * rgb(0.24f, 0.38f, 0.52f) * caustic, under);
+    float a = ink[index] * (1 - 0.30f * under * saturate(depth / p.x_height)), line = film * (0.20f + 0.55f * a) * smoothstep(0.0f, 0.12f, u);
+    store(color, size, index, mix(c, SNOW, saturate(line / (line + a * (1 - film) + 1e-4f))));
+    ink[index] = fmaxf(a, line);
+}
+
+LOOK(pierce_bend, double amount) {
+    PATCH
+    float head = mix(-1.3f * p.x_height, p.width + 2.6f * p.x_height, u), axis = p.base - 0.47f * p.x_height + 0.05f * (x - p.width / 2);
+    float gap = 0.055f * p.x_height * saturate((head - x) / (0.6f * p.x_height));
+    place[size + index] = y < axis - gap ? y + gap : y > axis + gap ? y - gap : gap > 0.2f ? -999.0f : y;
+}
+
+LOOK(pierce_tint, double amount) {
+    PATCH
+    float ey = (y < -900 ? 0.0f : y), head = mix(-1.3f * p.x_height, p.width + 2.6f * p.x_height, u), axis = p.base - 0.47f * p.x_height + 0.05f * (x - p.width / 2);
+    float behind = head - x, trail = behind > 0 ? expf(-behind / (1.9f * p.x_height)) : 0.0f;
+    float d = y < -900 ? 0.0f : fmaxf(fabsf(ey - axis) - 0.02f * p.x_height, 0.0f), beam = trail * expf(-square(d / (0.032f * p.x_height)));
+    float glow = trail * expf(-d / (0.16f * p.x_height));
+    store(color, size, index, mix(pixel(color, size, index) * (1 + 1.3f * glow), rgb(2.3f, 2.6f, 3.0f), saturate(1.2f * beam)));
+    ink[index] = fmaxf(ink[index], fminf(beam, 1.0f));
+}
+
+LOOK(forget_tint, double amount) {
+    PATCH
+    float cell = x / (0.58f * p.x_height) + 9 * p.seed, k = floorf(cell), chance = mix(toss(k), toss(k + 1), smoothstep(0.25f, 0.75f, cell - k));
+    ink[index] *= 1 - 0.97f * smoothstep(0.75f * chance, 0.75f * chance + 0.25f, u);
+}
+
+LOOK(snow_tint, double amount, Image before) {
+    PATCH
+    float a = before[index], thick = u * p.x_height * (0.185f + 0.060f * clamp(sample_noise(n1, x / 420 + p.seed, 0.3f), -1.0f, 1.0f));
+    int reach = (int)ceilf(thick * DENSITY), side = max(1, (int)(0.045f * p.x_height * DENSITY));
+    float cap = 0, crust = 0;
+    for (int d = 1; d <= reach; d++) {
+        int below = row + d, above = row - d;
+        if (below < rows) {
+            Image line = before + below * columns;
+            float support = fminf(line[column], 0.5f * (line[max(column - side, 0)] + line[min(column + side, columns - 1)]) + 0.35f);
+            cap = fmaxf(cap, support * smoothstep(1.0f, 0.75f, (float)d / reach));
+        }
+        if (above >= 0) crust = fmaxf(crust, (1 - before[above * columns + column]) * smoothstep(0.55f, 0.25f, (float)d / reach));
+    }
+    float white = saturate(fmaxf(cap * (1 - a), crust * a) * 1.3f), light = 1.05f + 0.08f * sample_noise(n3, x / 200, y / 200);
+    store(color, size, index, mix(pixel(color, size, index) * mix(rgb(1, 1, 1), rgb(0.30f, 0.37f, 0.48f), fminf(u, 1.0f)), SNOW * light, white));
+    ink[index] = fmaxf(ink[index], cap);
+}
+
+LOOK(bury_tint, double amount) {
+    PATCH
+    float s = (x - p.width / 2) / (p.width / 2 + 0.85f * p.x_height), ends = powf(saturate(1 - s * s), 0.8f), rough = 0.13f * p.x_height * sample_noise(n1, x / 760 + p.seed, 0.7f);
+    float crest = p.base + 0.30f * p.x_height - ends * u * (0.86f * p.x_height + rough), depth = y - crest;
+    float pile = smoothstep(-1.2f, 1.6f, depth) * smoothstep(p.base + 0.38f * p.x_height, p.base - 0.10f * p.x_height, y) * smoothstep(0.0f, 0.35f, u * ends);
+    float grain = 0.05f * sample_noise(n3, x / 160, y / 160), a = ink[index] * (1 - pile);
+    Color drift = mix(rgb(0.46f, 0.53f, 0.63f) * (1 + grain), SNOW_SHADE * (0.55f + grain), smoothstep(0.0f, 0.38f * p.x_height, depth));
+    store(color, size, index, mix(pixel(color, size, index), drift, saturate(pile / (pile + a + 1e-4f))));
+    ink[index] = a + pile * (1 - a);
+}
+
+static __device__ float link(float along, float across, float x_height) {
+    float pitch = 0.66f * x_height, first = floorf(along / pitch), nearest = 1e9f;
+    for (int n = -1; n <= 1; n++) {
+        float k = first + n, a = fabsf(along - (k + 0.5f) * pitch);
+        bool edge = (int)k & 1;
+        float over = fmaxf(a - (edge ? 0.36f : 0.21f) * x_height, 0.0f), d = sqrtf(over * over + across * across);
+        nearest = fminf(nearest, edge ? d : fabsf(d - 0.20f * x_height));
+    }
+    return nearest;
+}
+
+LOOK(chain_tint, double amount, double broken) {
+    PATCH
+    float b = broken, begin = -0.75f * p.x_height, finish = p.width + 0.75f * p.x_height, length = finish - begin, middle = p.base - 0.62f * p.x_height, wire = 0.068f * p.x_height;
+    float best = 1e9f, lit = 0;
+    for (int half = 0; half < 2; half++) {
+        float flip = half ? -1.0f : 1.0f, dx = half ? finish - x : x - begin, dy = y - middle - 9.0f * p.x_height * b * b;
+        dx += 0.8f * p.x_height * b;
+        float g = 1.25f * smoothstep(0.0f, 0.75f, b), cosine = cosf(g), sine = sinf(g);
+        float along = dx * cosine + dy * sine + (1 - u) * length * 0.62f, across = dy * cosine - dx * sine;
+        float s = along / (0.5f * length);
+        across -= (1 - b) * 0.17f * p.x_height * s * (2 - s);
+        if (along < 0 || along > 0.5f * length) continue;
+        float d = link(half ? length - along : along, across, p.x_height);
+        if (d < best) {
+            best = d;
+            lit = link(half ? length - along : along, across - 0.02f * p.x_height * flip * flip, p.x_height) - d;
+        }
+    }
+    float a = ink[index] * smoothstep(wire, wire + 0.055f * p.x_height, best) , metal = smoothstep(wire + 0.8f, wire - 0.8f, best);
+    float ends = smoothstep(begin, begin + 0.55f * p.x_height, x) * smoothstep(finish, finish - 0.55f * p.x_height, x);
+    metal *= mix(ends, 1.0f, smoothstep(0.0f, 0.2f, b)) * (1 - smoothstep(0.70f, 1.0f, b));
+    a = mix(ink[index], a, fminf(1.0f, metal + ends * (1 - smoothstep(0.0f, 0.10f, b))));
+    float round = sqrtf(fmaxf(1 - square(best / wire), 0.0f)), shine = saturate(0.42f + lit / (0.030f * p.x_height));
+    Color steel = STEEL * (0.07f + 0.42f * round * shine + 0.80f * powf(round * shine, 7.0f));
+    store(color, size, index, mix(pixel(color, size, index), steel, saturate(metal / (metal + a + 1e-4f))));
+    ink[index] = fmaxf(a, metal);
+}
+
+LOOK(circle_tint, double amount) {
+    PATCH
+    const float turn = 6.2831853f;
+    float rx = p.width / 2 + 0.50f * p.x_height, ry = 1.02f * p.x_height, dx = x - p.width / 2, dy = y - p.base + 0.52f * p.x_height;
+    dy += 0.06f * dx;
+    float rho = sqrtf(square(dx / rx) + square(dy / ry)), slope = sqrtf(square(dx / (rx * rx)) + square(dy / (ry * ry))) / fmaxf(rho, 1e-3f);
+    float angle = wrap((atan2f(dy / ry, dx / rx) + 2.2f) / turn), stroke = 0;
+    for (int k = 0; k < 2; k++) {
+        float v = angle + k, along = v / 1.16f, reach = 0.95f + 0.085f * v + 0.025f * sinf(9 * v + 6 * p.seed);
+        float thickness = p.x_height * (0.034f + 0.014f * sample_noise(n1, 0.7f * v, p.seed)) * (1 - 0.45f * smoothstep(0.85f, 1.0f, along));
+        stroke = fmaxf(stroke, smoothstep(thickness + 1, thickness - 1, fabsf(rho - reach) / fmaxf(slope, 1e-4f)) * smoothstep(u, u - 0.012f, along));
+    }
+    store(color, size, index, mix(pixel(color, size, index), RED_INK, stroke));
+    ink[index] = fmaxf(ink[index], 0.94f * stroke);
+}
+
+LOOK(stamp_tint, double amount) {
+    PATCH
+    float zoom = mix(1.9f, 1.0f, u * u), ex = (x - p.width / 2) / zoom, ey = (y - p.base + 0.42f * p.x_height) / zoom, corner = 0.13f * p.x_height;
+    float hx = p.width / 2 + 0.34f * p.x_height - corner, hy = 0.92f * p.x_height - corner, ox = fabsf(ex) - hx, oy = fabsf(ey) - hy;
+    float d = sqrtf(square(fmaxf(ox, 0.0f)) + square(fmaxf(oy, 0.0f))) + fminf(fmaxf(ox, oy), 0.0f) - corner;
+    float outer = smoothstep(0.040f * p.x_height + 0.8f, 0.040f * p.x_height - 0.8f, fabsf(d)), inner = smoothstep(0.014f * p.x_height + 0.8f, 0.014f * p.x_height - 0.8f, fabsf(d + 0.115f * p.x_height));
+    float worn = smoothstep(-1.75f, -0.75f, sample_noise(n3, x / 520 + p.seed, y / 520) + 0.5f * sample_noise(n3, x / 90, y / 90 + p.seed)), frame = fmaxf(outer, inner) * worn * smoothstep(0.0f, 0.5f, u);
+    float struck = smoothstep(0.92f, 1.0f, u);
+    store(color, size, index, mix(mix(pixel(color, size, index), RED_INK, 0.92f * struck), RED_INK, frame));
+    ink[index] = fmaxf(ink[index] * mix(1.0f, 0.25f + 0.75f * worn, struck), 0.94f * frame);
+}
+
+LOOK(scan_tint, double amount) {
+    PATCH
+    float head = mix(-0.35f * p.x_height, p.width + 0.45f * p.x_height, u), behind = head - x, rule = p.base + 0.30f * p.x_height, step = 0.17f * p.x_height;
+    float line = smoothstep(1.0f, 0.92f, u) * expf(-square(behind / (0.022f * p.x_height))) * smoothstep(p.base - 1.75f * p.x_height, p.base - 1.35f * p.x_height, y) * smoothstep(p.base + 0.62f * p.x_height, p.base + 0.42f * p.x_height, y);
+    float k = roundf(x / step), tall = ((int)k % 5 ? 0.075f : 0.15f) * p.x_height, seen = behind > 0 ? 1.0f : 0.0f;
+    float mark = smoothstep(0.013f * p.x_height + 0.6f, 0.013f * p.x_height - 0.6f, fabsf(x - k * step)) * (y > rule && y < rule + tall ? 1.0f : 0.0f);
+    float ruler = fmaxf(mark, smoothstep(0.012f * p.x_height + 0.6f, 0.012f * p.x_height - 0.6f, fabsf(y - rule))) * seen * inside(p, x, 2.0f) * 0.70f;
+    float glow = behind > 0 ? expf(-behind / (0.55f * p.x_height)) : expf(behind / (0.06f * p.x_height)), extra = fmaxf(line, ruler);
+    store(color, size, index, mix(mix(pixel(color, size, index), BEAM * 1.5f, 0.75f * glow * (u < 1 ? 1.0f : 0.0f)), BEAM * (1 + line), saturate(extra * (1 - ink[index]) + line)));
+    ink[index] = fmaxf(ink[index], extra);
+}
+
+LOOK(metal_tint, double amount) {
+    PATCH
+    float v = (y - p.base + p.x_height) / p.x_height, bend = 0.5f + 0.5f * sinf(4.4f * v + 0.9f + 0.7f * sinf(x / (1.5f * p.x_height) + 1.3f * t));
+    float brushed = 0.10f * sample_noise(n3, x / 2600 + p.seed, y / 60), sheen = expf(-square((wrap(x / (5.5f * p.x_height) - 0.33f * t + 0.12f * v) - 0.5f) / 0.055f));
+    Color steel = mix(rgb(0.10f, 0.12f, 0.15f), STEEL * 1.05f, saturate(bend * bend + brushed)) + STEEL * (1.1f * sheen);
+    store(color, size, index, mix(pixel(color, size, index), steel, u));
+}
+
+LOOK(spotlight_tint, double amount, double position) {
+    PATCH
+    float r = sqrtf(square(x - (float)position * p.width) + square(0.85f * (y - p.base + 0.45f * p.x_height))) / p.x_height, lit = smoothstep(1.30f, 0.80f, r);
+    float haze = 0.13f * u * lit * (0.8f + 0.2f * sample_noise(n1, x / 500 + 0.1f * t, y / 500));
+    store(color, size, index, mix(rgb(0.95f, 0.98f, 1.0f), pixel(color, size, index) * mix(1.0f, 0.13f + 1.45f * lit, u), saturate(ink[index] / (haze + 1e-4f))));
+    ink[index] = fmaxf(ink[index], haze);
+}
+
+LOOK(candle_tint, double amount) {
+    PATCH
+    float flame = 0.86f + 0.16f * sinf(9.3f * t + 5 * p.seed) * sinf(5.1f * t) + 0.08f * sinf(23 * t), v = saturate((y - p.base + 1.5f * p.x_height) / (1.7f * p.x_height));
+    float side = expf(-square((x / p.width - 0.5f - 0.05f * sinf(3.1f * t)) / 0.62f));
+    store(color, size, index, mix(pixel(color, size, index), rgb(1.75f, 0.95f, 0.38f) * (flame * (0.26f + 0.95f * v * side)), u));
+}

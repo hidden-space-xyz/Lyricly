@@ -1,6 +1,8 @@
 """What the tags of the lyrics do to their words, in alphabetical order.
 
 The trait ``entrance`` replaces the entrance of the verse with another one for the word, always at the same pace.
+``linger`` is how many seconds the word can stay after its verse, if the next one does not need its place, and
+``blow`` when it shakes the rest of the verse, in seconds after its end.
 """
 
 import math
@@ -9,7 +11,7 @@ from ..easing import ease_out, mix, smoothstep
 from .motion import from_dust, impact
 from .registry import Registry
 
-EFFECTS = Registry(entrance=None)
+EFFECTS = Registry(entrance=None, linger=0.0, blow=None)
 
 
 @EFFECTS.add()
@@ -41,10 +43,78 @@ def blackout(p, q, now):
     q["alpha"] *= 1 - 0.55 * smoothstep(0.25, 0.60, now.after)
 
 
+@EFFECTS.add(linger=0.35)
+def blink(p, q, now):
+    """Close and open like eyes."""
+    shut = max(math.exp(-(((now.after - at) / 0.055) ** 2)) for at in (0.10, 0.44))
+    q["sy"] *= 1 - 0.93 * shut
+    q["light"] *= 1 + 0.45 * smoothstep(0.44, 0.56, now.after) * math.exp(-max(now.after - 0.56, 0) * 3)
+
+
+@EFFECTS.add()
+def breathe(p, q, now):
+    """Breathe slowly and leave the breath in the cold air."""
+    u, phase = smoothstep(0.0, 0.5, now.since), now.since / 1.9
+    lungs = 0.5 - 0.5 * math.cos(2 * math.pi * phase)
+    q["sx"] *= 1 + 0.050 * u * lungs
+    q["sy"] *= 1 + 0.085 * u * lungs
+    out = max(0.0, phase % 1 - 0.5) * 2
+    if out:
+        k = p["unit"]
+        q["echoes"] += [((10 + 34 * out) * k, -(8 + 30 * out) * k, 0.34 * u * math.sin(math.pi * out), 1.0 + 0.16 * out, 4 + 13 * out)]
+
+
+@EFFECTS.add(linger=0.5)
+def brim(p, q, now):
+    """Fill up until it spills over."""
+    q["hollow"] = 1 - smoothstep(-0.25, 0.35, now.after)
+    u = smoothstep(0.30, 0.70, now.after)
+    q["sx"] *= 1 + 0.045 * u
+    q["sy"] *= 1 + 0.075 * u
+    q["drip"] = 0.75 * smoothstep(0.38, 1.15, now.after)
+
+
 @EFFECTS.add()
 def burn(p, q, now):
     """Burn away."""
     q["burn"] = smoothstep(-0.05, 0.85, now.after)
+
+
+@EFFECTS.add(linger=0.4)
+def bury(p, q, now):
+    """Sink into the snow."""
+    u = smoothstep(-0.15, 0.75, now.after)
+    q["bury"] = u
+    q["dy"] += 0.20 * p["x_height"] * u
+    q["rot"] += 2.5 * u
+
+
+@EFFECTS.add()
+def calm(p, q, now):
+    """Come to rest until nothing moves."""
+    u = math.exp(-max(now.since, 0.0) * 2.4)
+    q["ripple"] += 8.0 * p["unit"] * u
+    q["rot"] += 2.2 * u * math.sin(now.since * 5)
+    q["light"] *= 1 + 0.22 * smoothstep(0.5, 1.4, now.since)
+
+
+@EFFECTS.add()
+def candle(p, q, now):
+    """Glow by the light of a candle."""
+    q["candle"] = smoothstep(-0.20, 0.55, now.since)
+
+
+@EFFECTS.add(linger=0.3)
+def chain(p, q, now):
+    """Close a chain over the word."""
+    q["chain"] = ease_out((now.after + 0.22) / 0.42), 0.0
+    impact(q, now.after - 0.12, 3.5, p["seed"])
+
+
+@EFFECTS.add(linger=0.4)
+def circle(p, q, now):
+    """Circle the word with a red pen."""
+    q["circle"] = smoothstep(-0.10, 0.52, now.after) * 1.02
 
 
 @EFFECTS.add()
@@ -59,6 +129,15 @@ def claw(p, q, now):
 def clear(p, q, now):
     """Come into focus."""
     q["blur"] += 15 * (1 - ease_out((now.since + 0.05) / 1.0))
+
+
+@EFFECTS.add(linger=0.3)
+def climb(p, q, now):
+    """Climb three steps."""
+    for step in range(3):
+        u = ease_out((now.after + 0.12 - 0.19 * step) / 0.15)
+        q["dy"] -= 0.15 * p["x_height"] * u
+        q["dx"] += 0.07 * p["x_height"] * u
 
 
 @EFFECTS.add()
@@ -95,6 +174,16 @@ def drip(p, q, now):
 
 
 @EFFECTS.add()
+def drive(p, q, now):
+    """Drive in and brake."""
+    u = ease_out((now.since + 0.16) / 0.46)
+    q["dx"] -= 420 * (1 - u)
+    q["blur_x"] += 34 * (1 - u)
+    stop = max(0.0, now.since - 0.20)
+    q["skew"] += 0.20 * (1 - u) - 0.16 * math.exp(-stop * 7) * math.sin(stop * 17)
+
+
+@EFFECTS.add()
 def drop(p, q, now):
     """Fall heavily into place."""
     u = min(max(now.since + 0.05, 0) / 0.17, 1.0)
@@ -103,6 +192,15 @@ def drop(p, q, now):
     if hit > 0:
         q["dy"] += 13 * (1 - math.exp(-hit * 14)) + 7 * math.exp(-hit * 9) * math.sin(hit * 42)
         q["rot"] += 2.6 * (1 - math.exp(-hit * 9))
+
+
+@EFFECTS.add(linger=0.6)
+def drown(p, q, now):
+    """Go under the water."""
+    u = smoothstep(-0.25, 0.80, now.after)
+    q["flood"] = u
+    q["dy"] += 0.20 * p["x_height"] * u + 1.5 * math.sin(now.t * 3.1)
+    q["rot"] += 2.0 * math.sin(now.t * 2.2) * u
 
 
 @EFFECTS.add()
@@ -123,10 +221,31 @@ def echo(p, q, now):
     q["echoes"] += [(0, -44 * u, 0.34), (0, -84 * u, 0.17), (0, -120 * u, 0.08)]
 
 
+@EFFECTS.add(linger=0.35)
+def elude(p, q, now):
+    """Slip away twice."""
+    for at in (0.0, 0.30):
+        u = ease_out((now.after + 0.06 - at) / 0.24)
+        q["dx"] += 0.46 * p["x_height"] * u
+        q["dy"] -= 0.16 * p["x_height"] * u
+        q["blur_x"] += 12 * p["unit"] * u * (1 - u)
+
+
 @EFFECTS.add()
 def ember(p, q, now):
     """Glow like an ember."""
     q["ember"] = smoothstep(-0.10, 0.50, now.after)
+
+
+@EFFECTS.add(linger=0.3)
+def endless(p, q, now):
+    """Repeat smaller and smaller towards the distance, without end."""
+    shown, phase = smoothstep(-0.05, 0.50, now.after + 0.25), (now.t * 0.80) % 1
+    for k in range(6, 0, -1):
+        depth = k - 1 + phase
+        scale = 0.70**depth
+        fade = min(phase * 1.6, 1.0) if k == 1 else 1.0
+        q["echoes"] += [(0.0, -1.75 * p["x_height"] * (1 - scale), 0.42 * shown * fade * (1 - depth / 6), scale, 0.2 + 0.8 * scale)]
 
 
 @EFFECTS.add()
@@ -145,12 +264,43 @@ def evaporate(p, q, now):
     q["sx"] *= 1 + 0.10 * u
 
 
+@EFFECTS.add(linger=0.5, blow=0.16)
+def explode(p, q, now):
+    """Swell and burst."""
+    u = smoothstep(-0.12, 0.15, now.after)
+    if now.after < 0.16:
+        q["sx"] *= 1 + 0.15 * u
+        q["sy"] *= 1 + 0.15 * u
+        q["dx"] += 3.0 * u * math.sin(now.t * 71)
+        q["light"] *= 1 + 0.9 * u
+    else:
+        q["sx"] *= 1.15
+        q["sy"] *= 1.15
+        q["blast"] = min(1.0, (now.after - 0.16) / 0.95)
+
+
 @EFFECTS.add()
 def fall(p, q, now):
     """Fall out of the verse."""
     u = max(0.0, now.after - 0.02)
     q["dy"] += 620 * u * u
     q["rot"] += 34 * u
+
+
+@EFFECTS.add(linger=0.35)
+def fit(p, q, now):
+    """Lock its pieces into place, one by one."""
+    q["tiles"] = "locked", min(1.0, max(0.0, (now.since + 0.08) / 0.85))
+
+
+@EFFECTS.add()
+def flee(p, q, now):
+    """Run away with the wind."""
+    lean, run = smoothstep(-0.18, 0.06, now.after), max(0.0, now.after - 0.04)
+    q["skew"] += 0.20 * lean
+    q["dx"] += -14 * p["unit"] * lean * math.exp(-run * 9) + 2300 * run**2
+    q["blur_x"] += min(46.0, 170 * run)
+    q["alpha"] *= 1 - smoothstep(0.42, 0.72, run)
 
 
 @EFFECTS.add()
@@ -171,6 +321,14 @@ def focus(p, q, now):
     """Stay sharp while ``Lyrics`` blurs the other words of the verse."""
 
 
+@EFFECTS.add(linger=0.45)
+def forget(p, q, now):
+    """Lose its letters here and there."""
+    u = smoothstep(-0.05, 1.05, now.after)
+    q["forget"] = u
+    q["blur"] += 3.0 * u
+
+
 @EFFECTS.add()
 def freeze(p, q, now):
     """Freeze over."""
@@ -188,12 +346,33 @@ def gather(p, q, now):
 
 
 @EFFECTS.add()
+def greet(p, q, now):
+    """Wave like a hand."""
+    q["rot"] += 7.5 * math.sin(max(now.since, 0.0) * 13) * math.exp(-max(now.since - 0.15, 0.0) * 1.9) * smoothstep(0.0, 0.12, now.since)
+
+
+@EFFECTS.add()
 def grow(p, q, now):
     """Grow slightly."""
     u = ease_out((now.after + 0.20) / 0.6)
     growth = min(0.11, 24 / p["width"])
     q["sx"] *= 1 + growth * u
     q["sy"] *= 1 + growth * u
+
+
+@EFFECTS.add(linger=0.35, blow=0.20)
+def hammer(p, q, now):
+    """Swing back and strike the verse twice."""
+    d = now.after
+    swing = smoothstep(-0.16, 0.10, d) * (1 - min(max((d - 0.13) / 0.07, 0.0), 1.0) ** 2)
+    again = smoothstep(0.30, 0.44, d) * (1 - min(max((d - 0.46) / 0.06, 0.0), 1.0) ** 2)
+    q["rot"] -= 15 * swing + 8 * again
+    q["dy"] -= 0.55 * p["x_height"] * swing + 0.28 * p["x_height"] * again
+    for at in (0.20, 0.52):
+        hit = d - at
+        if hit > 0:
+            q["dy"] += 9 * p["unit"] * math.exp(-hit * 9) * math.cos(hit * 30)
+            impact(q, hit, 5.0, p["seed"])
 
 
 @EFFECTS.add()
@@ -219,6 +398,21 @@ def hollow(p, q, now):
 
 
 @EFFECTS.add()
+def key(p, q, now):
+    """Turn like a key, in two clicks."""
+    first, second = ease_out((now.after + 0.10) / 0.20), ease_out((now.after - 0.22) / 0.22)
+    q["turn"] = ("x", math.pi * (0.30 * first + 1.70 * second))
+    impact(q, now.after - 0.10, 1.6, p["seed"])
+    impact(q, now.after - 0.44, 3.0, p["seed"])
+
+
+@EFFECTS.add()
+def laugh(p, q, now):
+    """Jump letter by letter."""
+    q["hop"] = 0.24 * p["x_height"] * smoothstep(-0.05, 0.15, now.since) * mix(1.0, 0.35, smoothstep(0.6, 1.6, now.after))
+
+
+@EFFECTS.add()
 def lift(p, q, now):
     """Rise like a cloth in the wind."""
     u = ease_out((now.after + 0.1) / 0.7)
@@ -227,10 +421,43 @@ def lift(p, q, now):
     q["wave"] = 5.0 * p["unit"] * u * (0.35 + 0.65 * math.exp(-max(now.after, 0) * 1.4))
 
 
+@EFFECTS.add(linger=0.3)
+def loop(p, q, now):
+    """Go round a full loop."""
+    u = smoothstep(-0.12, 0.62, now.after)
+    q["rot"] += 360 * u
+    q["dx"] += 0.55 * p["x_height"] * math.sin(2 * math.pi * u)
+    q["dy"] -= 0.40 * p["x_height"] * (1 - math.cos(2 * math.pi * u))
+
+
+@EFFECTS.add()
+def metal(p, q, now):
+    """Turn into steel."""
+    q["metal"] = smoothstep(-0.20, 0.30, now.since)
+
+
+@EFFECTS.add(linger=0.2)
+def multiply(p, q, now):
+    """Scatter small copies all around."""
+    for k in range(14):
+        u = ease_out((now.since - 0.035 * k) / 0.45)
+        a = 2.39996 * k + 6.28 * p["seed"]
+        reach = 0.80 + 0.34 * ((k * 0.618) % 1)
+        x, y = (0.5 * p["width"] + 0.55 * p["x_height"]) * reach * math.cos(a), 1.15 * p["x_height"] * reach * math.sin(a)
+        q["echoes"] += [(x * u, y * u + 3 * math.sin(now.t * 1.7 + k), 0.46 * u, 0.20 + 0.12 * ((k * 0.382) % 1), 0.5)]
+
+
 @EFFECTS.add()
 def open_(p, q, now):
     """Open like a door."""
     q["open"] = 1.02 * smoothstep(0.02, 0.60, now.after)
+
+
+@EFFECTS.add(linger=0.35)
+def pierce(p, q, now):
+    """Be run through by a spear of light."""
+    q["pierce"] = min(1.0, max(0.0, (now.after + 0.10) / 0.42))
+    impact(q, now.after - 0.02, 4.0, p["seed"])
 
 
 @EFFECTS.add()
@@ -239,6 +466,17 @@ def push(p, q, now):
     u = smoothstep(0.02, 0.6, now.t - max(word["end"] for word in now.verse["words"] if word["effect"] == "push"))
     q["dx"] += 62 * u
     q["rot"] += 2.0 * u
+
+
+@EFFECTS.add(linger=0.4)
+def reach(p, q, now):
+    """Stretch towards something and fall short."""
+    pull = smoothstep(-0.20, 0.30, now.after) * (1 - smoothstep(0.42, 0.54, now.after))
+    back = max(0.0, now.after - 0.54)
+    u = pull - 0.22 * math.exp(-back * 7) * math.sin(back * 24) * (back > 0)
+    q["sx"] *= 1 + 0.20 * u
+    q["dx"] += 0.10 * p["width"] * u + 1.6 * pull * math.sin(now.t * 63)
+    q["skew"] += 0.13 * u
 
 
 @EFFECTS.add()
@@ -262,6 +500,27 @@ def resist(p, q, now):
 def ripple(p, q, now):
     """Ripple like water."""
     q["ripple"] += 4.2 * p["unit"] * smoothstep(-0.15, 0.45, now.since)
+
+
+@EFFECTS.add(linger=0.35)
+def sag(p, q, now):
+    """Droop with tiredness."""
+    u = smoothstep(-0.15, 0.95, now.after + 0.1)
+    q["arc"] = -0.36 * p["x_height"] * u
+    q["dy"] += 0.10 * p["x_height"] * u
+    q["light"] *= 1 - 0.30 * u
+
+
+@EFFECTS.add(linger=0.35)
+def scan(p, q, now):
+    """Be measured by a line of light."""
+    q["scan"] = min(1.0, max(0.0, (now.after + 0.22) / 0.62))
+
+
+@EFFECTS.add(linger=0.3)
+def scramble(p, q, now):
+    """Lose its order until it cannot be read."""
+    q["tiles"] = "scrambled", smoothstep(-0.05, 0.45, now.after)
 
 
 @EFFECTS.add()
@@ -296,10 +555,42 @@ def sink(p, q, now):
     q["alpha"] *= 1 - 0.12 * u
 
 
+@EFFECTS.add(linger=0.35)
+def slope(p, q, now):
+    """Tilt like a slope and slip down."""
+    u, slip = ease_out((now.after + 0.18) / 0.40), max(0.0, now.after - 0.25)
+    angle = 7.5 * u
+    q["rot"] += angle
+    q["dx"] += 95 * slip**2 * math.cos(math.radians(angle))
+    q["dy"] += 95 * slip**2 * math.sin(math.radians(angle)) + 4 * u
+
+
 @EFFECTS.add()
 def smear(p, q, now):
     """Smear sideways."""
     q["smear"] = smoothstep(-0.05, 0.60, now.after)
+
+
+@EFFECTS.add(linger=0.3)
+def smile(p, q, now):
+    """Curve into a smile."""
+    q["arc"] = 0.34 * p["x_height"] * smoothstep(-0.25, 0.40, now.after)
+
+
+@EFFECTS.add(linger=0.3)
+def snow(p, q, now):
+    """Gather snow on its letters."""
+    q["snow"] = smoothstep(-0.10, 1.10, now.since)
+
+
+@EFFECTS.add(linger=0.4)
+def soul(p, q, now):
+    """Let its ghost rise out of it."""
+    u = smoothstep(-0.05, 1.10, now.after)
+    if u:
+        ghost = 0.75 * math.sin(math.pi * min(1.0, 0.12 + 0.88 * u)) ** 0.8
+        q["echoes"] += [(6 * math.sin(now.t * 2.1), -1.15 * p["x_height"] * u, ghost, 1 + 0.10 * u, 1.0 + 5.5 * u)]
+    q["hollow"] = 0.80 * smoothstep(0.0, 0.70, now.after)
 
 
 @EFFECTS.add()
@@ -312,6 +603,12 @@ def spin(p, q, now):
 def split(p, q, now):
     """Cut the word in two."""
     q["cut"] = 12 * p["unit"] * ease_out((now.after + 0.05) / 0.3)
+
+
+@EFFECTS.add()
+def spotlight(p, q, now):
+    """Be searched by a lamp in the dark."""
+    q["spotlight"] = smoothstep(-0.12, 0.10, now.since), 0.5 + 0.42 * math.sin(now.since * 4.2 - 1.2)
 
 
 @EFFECTS.add()
@@ -329,16 +626,40 @@ def stain(p, q, now):
     q["stain"] = smoothstep(-0.05, 0.75, now.after)
 
 
+@EFFECTS.add(linger=0.4, blow=0.12)
+def stamp(p, q, now):
+    """Take the blow of a rubber stamp."""
+    u = min(1.0, max(0.0, (now.after + 0.06) / 0.18))
+    q["stamp"] = u
+    q["rot"] -= 4.0 * smoothstep(0.9, 1.0, u)
+    impact(q, now.after - 0.12, 4.0, p["seed"])
+
+
 @EFFECTS.add()
 def strike(p, q, now):
     """Cross out the word."""
     q["strike"] = ease_out((now.after + 0.04) / 0.34)
 
 
+@EFFECTS.add(linger=0.3)
+def teeter(p, q, now):
+    """Lose the balance and find it again."""
+    d = max(now.since - 0.10, 0.0)
+    q["rot"] += 8.5 * math.sin(d * 5.2) * smoothstep(0.0, 0.35, d) * math.exp(-max(d - 0.9, 0.0) * 1.8)
+    q["dy"] += 2.0 * math.sin(d * 10.4) * smoothstep(0.0, 0.35, d)
+
+
 @EFFECTS.add()
 def threads(p, q, now):
     """Unravel."""
     q["threads"] = 0.80 * smoothstep(0.0, 1.0, now.after)
+
+
+@EFFECTS.add(linger=0.4, blow=0.30)
+def trap(p, q, now):
+    """Open like jaws and snap shut."""
+    q["jaws"] = 0.34 * p["x_height"] * smoothstep(-0.12, 0.18, now.after) * (1 - min(max((now.after - 0.25) / 0.05, 0.0), 1.0))
+    impact(q, now.after - 0.30, 6.0, p["seed"])
 
 
 @EFFECTS.add()
@@ -351,6 +672,19 @@ def tremble(p, q, now):
     q["rot"] += a * 1.6 * math.sin(now.t * 47 + s)
 
 
+@EFFECTS.add(linger=1.6)
+def unchain(p, q, now):
+    """Break the chain that holds the word, which is left free."""
+    q["chain"] = ease_out((now.since + 0.10) / 0.40), max(0.0, now.after - 0.25) / 1.10
+    free = max(0.0, now.after - 0.25)
+    if free:
+        impact(q, free, 5.0, p["seed"])
+        q["dy"] -= 0.16 * p["x_height"] * ease_out(free / 0.9)
+        q["light"] *= 1 + 0.55 * math.exp(-free * 2.2) + 0.12
+        if q["chain"][1] >= 1:
+            q["chain"] = 0.0, 0.0
+
+
 @EFFECTS.add()
 def unmirror(p, q, now):
     """Lose the reflection."""
@@ -358,6 +692,21 @@ def unmirror(p, q, now):
 
 
 @EFFECTS.add()
+def voice(p, q, now):
+    """Vibrate like a sound wave."""
+    q["voice"] = 0.60 * smoothstep(-0.05, 0.12, now.since) * mix(1.0, 0.30, smoothstep(0.35, 1.5, now.after))
+
+
+@EFFECTS.add()
 def wave(p, q, now):
     """Wave like a flag."""
     q["wave"] = 4.2 * p["unit"] * smoothstep(0.0, 0.40, now.since)
+
+
+@EFFECTS.add(linger=0.5)
+def wreck(p, q, now):
+    """Pitch like a ship and go down."""
+    d, u = max(now.since, 0.0), smoothstep(0.0, 1.05, now.after)
+    q["rot"] += 5.5 * math.sin(d * 4.4) * smoothstep(0.0, 0.25, d) * (1 - 0.6 * u) + 11 * u
+    q["dy"] += 0.07 * p["x_height"] * math.sin(d * 5.9) + 0.62 * p["x_height"] * u
+    q["flood"] = 0.30 * smoothstep(0.0, 0.25, d) + 0.42 * u

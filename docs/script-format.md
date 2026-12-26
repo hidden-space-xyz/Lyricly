@@ -119,51 +119,91 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `bars` | is locked behind bars |
 | `bend` | bends down under its weight |
 | `blackout` | turns the scene dark until the verse ends |
+| `blink` | closes and opens like eyes |
+| `breathe` | breathes slowly and leaves its breath in the cold air |
+| `brim` | fills up until it spills over |
 | `burn` | burns away |
+| `bury` | sinks into the snow |
+| `calm` | comes to rest until nothing moves |
+| `candle` | glows by the light of a candle |
+| `chain` | is closed under a chain |
+| `circle` | is circled with a red pen |
 | `claw` | is torn by three claw marks |
 | `clear` | comes into focus |
+| `climb` | climbs three steps |
 | `coin` | spins like a tossed coin |
 | `crack` | cracks |
 | `dazzle` | goes out of focus |
 | `double` | splits into two ghosts |
 | `drip` | melts and drips |
+| `drive` | drives in and brakes |
 | `drop` | falls heavily into place |
+| `drown` | goes under the water |
 | `dust` | turns to dust |
 | `early` | appears before it is sung |
 | `echo` | repeats upwards |
+| `elude` | slips away twice |
 | `ember` | glows like an ember |
+| `endless` | repeats smaller and smaller towards the distance |
 | `engrave` | fills up from its outline |
 | `evaporate` | evaporates |
+| `explode` | swells and bursts, and shakes the verse |
 | `fall` | falls into the water |
+| `fit` | locks its pieces into place, one by one |
+| `flee` | runs away with the wind |
 | `flicker` | flickers |
 | `flip` | turns around its vertical axis |
 | `focus` | stays sharp while the others blur |
+| `forget` | loses its letters here and there |
 | `freeze` | freezes over |
 | `gather` | forms out of dust |
+| `greet` | waves like a hand |
 | `grow` | grows slightly |
+| `hammer` | swings back and strikes the verse twice |
 | `heartbeat` | beats |
 | `hide` | hides below its line |
 | `hollow` | is left as an outline |
+| `key` | turns like a key, in two clicks |
+| `laugh` | jumps letter by letter |
 | `lift` | rises like a cloth in the wind |
+| `loop` | goes round a full loop |
+| `metal` | turns into steel |
+| `multiply` | scatters small copies all around |
 | `open` | opens like a door |
+| `pierce` | is run through by a spear of light |
 | `push` | is pushed aside |
+| `reach` | stretches towards something and falls short |
 | `recede` | moves away |
 | `resist` | starts to unravel and recovers |
 | `ripple` | ripples like water |
+| `sag` | droops with tiredness |
+| `scan` | is measured by a line of light that leaves a ruler |
+| `scramble` | loses its order until it cannot be read |
 | `shatter` | breaks into pieces |
 | `shine` | is crossed by a gleam |
 | `shrink` | shrinks |
 | `sink` | sinks |
+| `slope` | tilts like a slope and slips down |
 | `smear` | is smeared sideways |
+| `smile` | curves into a smile |
+| `snow` | gathers snow on its letters |
+| `soul` | lets its ghost rise out of it |
 | `spin` | turns around its horizontal axis |
 | `split` | is cut in two |
+| `spotlight` | is searched by a lamp in the dark |
 | `squeeze` | is squeezed |
 | `stain` | spreads like ink |
+| `stamp` | takes the blow of a rubber stamp |
 | `strike` | is crossed out |
+| `teeter` | loses the balance and finds it again |
 | `threads` | unravels |
+| `trap` | opens like jaws and snaps shut |
 | `tremble` | trembles |
+| `unchain` | breaks the chain that holds it and is left free |
 | `unmirror` | loses its reflection |
+| `voice` | vibrates like a sound wave |
 | `wave` | waves like a flag |
+| `wreck` | pitches like a ship and goes down |
 
 ## Changing the lyrics
 

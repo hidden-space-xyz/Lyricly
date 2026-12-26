@@ -13,6 +13,7 @@ SETTINGS = {
     "audio": str,
     "language": str,
     "background": str,
+    "linger": (int, float),
     "vocals": dict,
     "curves": dict,
     "events": dict,
@@ -38,6 +39,7 @@ class Project:
         self.title = data.get("title") or self.folder.name
         self.language = data.get("language") or None
         self.background = load_background(data.get("background", DEFAULT_BACKGROUND))
+        self.linger = data.get("linger", 0.0)
         self.vocal_start = data.get("vocals", {}).get("start")
         self.vocal_end = data.get("vocals", {}).get("end")
         self.curves = data.get("curves", {})
