@@ -115,6 +115,8 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 
 | Tag | The word… |
 | --- | --- |
+| `alarm` | turns red under the beam of a siren |
+| `align` | starts as a double image and lines up |
 | `approach` | grows from far away |
 | `bars` | is locked behind bars |
 | `bend` | bends down under its weight |
@@ -122,6 +124,7 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `blink` | closes and opens like eyes |
 | `breathe` | breathes slowly and leaves its breath in the cold air |
 | `brim` | fills up until it spills over |
+| `build` | rises floor by floor |
 | `burn` | burns away |
 | `bury` | sinks into the snow |
 | `calm` | comes to rest until nothing moves |
@@ -133,6 +136,8 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `climb` | climbs three steps |
 | `coin` | spins like a tossed coin |
 | `crack` | cracks |
+| `crush` | is flattened under a weight |
+| `dawn` | has the sun rise behind it |
 | `dazzle` | goes out of focus |
 | `double` | splits into two ghosts |
 | `drip` | melts and drips |
@@ -150,6 +155,7 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `explode` | swells and bursts, and shakes the verse |
 | `fall` | falls into the water |
 | `fit` | locks its pieces into place, one by one |
+| `flap` | goes through its letters like the board of a station |
 | `flee` | runs away with the wind |
 | `flicker` | flickers |
 | `flip` | turns around its vertical axis |
@@ -163,31 +169,41 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `heartbeat` | beats |
 | `hide` | hides below its line |
 | `hollow` | is left as an outline |
+| `implode` | collapses into itself and leaves its outline |
 | `key` | turns like a key, in two clicks |
 | `laugh` | jumps letter by letter |
 | `lift` | rises like a cloth in the wind |
 | `loop` | goes round a full loop |
 | `metal` | turns into steel |
+| `mirage` | shimmers in the distance until it is hardly there |
+| `mirror` | sees its own reflection |
+| `miss` | loses one letter, which leaves its gap |
 | `multiply` | scatters small copies all around |
 | `open` | opens like a door |
 | `pierce` | is run through by a spear of light |
+| `pile` | gathers copies that fall and pile up next to it |
+| `project` | casts growing images of itself ahead |
 | `push` | is pushed aside |
 | `reach` | stretches towards something and falls short |
 | `recede` | moves away |
 | `resist` | starts to unravel and recovers |
 | `ripple` | ripples like water |
+| `rust` | rusts |
 | `sag` | droops with tiredness |
 | `scan` | is measured by a line of light that leaves a ruler |
 | `scramble` | loses its order until it cannot be read |
 | `shatter` | breaks into pieces |
+| `shed` | runs away and leaves its empty outline behind |
 | `shine` | is crossed by a gleam |
 | `shrink` | shrinks |
+| `sign` | is signed with a pen |
 | `sink` | sinks |
 | `slope` | tilts like a slope and slips down |
 | `smear` | is smeared sideways |
 | `smile` | curves into a smile |
 | `snow` | gathers snow on its letters |
 | `soul` | lets its ghost rise out of it |
+| `spark` | throws sparks like a firework |
 | `spin` | turns around its horizontal axis |
 | `split` | is cut in two |
 | `spotlight` | is searched by a lamp in the dark |
@@ -197,10 +213,13 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `strike` | is crossed out |
 | `teeter` | loses the balance and finds it again |
 | `threads` | unravels |
+| `thunder` | is struck by lightning |
+| `tick` | turns in jumps like the hand of a clock |
 | `trap` | opens like jaws and snaps shut |
 | `tremble` | trembles |
 | `unchain` | breaks the chain that holds it and is left free |
 | `unmirror` | loses its reflection |
+| `unroof` | has its upper half torn off by the wind |
 | `voice` | vibrates like a sound wave |
 | `wave` | waves like a flag |
 | `wreck` | pitches like a ship and goes down |

@@ -334,6 +334,7 @@ LOOK(stain_finish, double amount, Image halo) {
 #define RED_INK rgb(0.92f, 0.105f, 0.075f)
 #define BEAM rgb(0.72f, 1.02f, 1.24f)
 #define STEEL rgb(0.80f, 0.88f, 0.98f)
+#define PEN_INK rgb(0.24f, 0.46f, 1.10f)
 
 static __device__ __forceinline__ float toss(float k) {
     float v = sinf(k * 127.1f + 311.7f) * 43758.547f;
@@ -555,4 +556,96 @@ LOOK(candle_tint, double amount) {
     float flame = 0.86f + 0.16f * sinf(9.3f * t + 5 * p.seed) * sinf(5.1f * t) + 0.08f * sinf(23 * t), v = saturate((y - p.base + 1.5f * p.x_height) / (1.7f * p.x_height));
     float side = expf(-square((x / p.width - 0.5f - 0.05f * sinf(3.1f * t)) / 0.62f));
     store(color, size, index, mix(pixel(color, size, index), rgb(1.75f, 0.95f, 0.38f) * (flame * (0.26f + 0.95f * v * side)), u));
+}
+
+LOOK(floors_bend, double amount) {
+    PATCH
+    const int count = 6;
+    float tall = 0.33f * p.x_height, ground = p.base + 0.42f * p.x_height, seen = -999.0f;
+    for (int k = 0; k < count; k++) {
+        float v = saturate(u * (count + 1.0f) / 2 - 0.5f * k);
+        float below = y + 1.3f * p.x_height * (1 - v * v), level = (ground - below) / tall;
+        if (v > 0 && (level >= k || k == 0) && (level < k + 1 || k == count - 1)) seen = below;
+    }
+    place[size + index] = seen;
+}
+
+LOOK(flaps_bend, double amount) {
+    PATCH
+    float cell = 0.50f * p.x_height, count = fmaxf(ceilf(p.width / cell), 1.0f), k = clamp(floorf(x / cell), 0.0f, count - 1);
+    float turns = 4 * saturate(u * 1.7f - 0.7f * k / count), now = floorf(turns + 0.5f), middle = p.base - 0.45f * p.x_height;
+    if (now < 4) place[index] = x + cell * (floorf(toss(7 * k + now) * count) - k);
+    place[size + index] = middle + (y - middle) / fmaxf(fabsf(cosf(3.14159f * turns)), 0.03f);
+}
+
+LOOK(part_bend, double amount, double finish, int kind) {
+    PATCH
+    float tooth = fabsf(wrap(x / (0.61f * p.x_height)) - 0.5f) + 0.6f * fabsf(wrap(x / (0.23f * p.x_height)) - 0.5f);
+    float tear = p.base - (0.38f + 0.24f * tooth) * p.x_height, within = kind < 2 ? tear - y : fminf(x - u * p.width, (float)finish * p.width - x);
+    ink[index] *= smoothstep(-0.7f, 0.7f, kind & 1 ? -within : within);
+}
+
+static __device__ __forceinline__ float flourish(const Word& p, float s) {
+    return p.base + p.x_height * (0.40f - 0.13f * s + 0.30f * expf(-5.5f * s) * sinf(34 * s + 0.8f) + 0.05f * sinf(5 * s));
+}
+
+LOOK(sign_tint, double amount) {
+    PATCH
+    float length = p.width + 0.75f * p.x_height, s = (x + 0.25f * p.x_height) / length, line = flourish(p, s), slope = (flourish(p, s + 0.002f) - line) / (0.002f * length);
+    float thickness = p.x_height * (0.034f + 0.016f * sinf(17 * s + 1)) * (1 - 0.7f * smoothstep(0.75f, 1.0f, s));
+    float stroke = smoothstep(thickness + 1, thickness - 1, fabsf(y - line) / sqrtf(1 + slope * slope)) * smoothstep(u, u - 0.01f, s) * smoothstep(0.0f, 0.01f, s) * smoothstep(1.0f, 0.99f, s);
+    store(color, size, index, mix(pixel(color, size, index), PEN_INK, stroke));
+    ink[index] = fmaxf(ink[index], 0.95f * stroke);
+}
+
+static __device__ __forceinline__ float zigzag(float v, float seed) {
+    float k = floorf(v);
+    return mix(toss(k + seed), toss(k + 1 + seed), v - k) - 0.5f;
+}
+
+static __device__ __forceinline__ float zigzags(float v, float seed) { return (2.2f * zigzag(0.9f * v, seed) + 0.8f * zigzag(2.7f * v, seed + 40)) * saturate(0.8f * v); }
+
+LOOK(bolt_tint, double amount) {
+    PATCH
+    float v = (p.base - 1.15f * p.x_height - y) / p.x_height, across = (x - p.width / 2) / p.x_height, seed = floorf(97 * p.seed), glow = 0, core = 0;
+    if (v > 0) {
+        float path = zigzags(v, seed), slope = (zigzags(v + 0.05f, seed) - path) / 0.05f, d = fabsf(across - path) / sqrtf(1 + slope * slope);
+        core = smoothstep(0.055f, 0.020f, d);
+        glow = 0.42f * expf(-d / 0.22f);
+        float w = v - 2.6f, turned = zigzags(2.6f, seed) + 0.75f * w * (seed > 48 ? 1.0f : -1.0f) + zigzags(w, seed + 13);
+        if (w > 0) core = fmaxf(core, 0.6f * smoothstep(0.035f, 0.010f, fabsf(across - turned) * 0.75f) * smoothstep(3.2f, 0.5f, w));
+        glow *= smoothstep(9.0f, 6.0f, v);
+    }
+    float light = saturate(core + glow) * fminf(1.0f, 1.5f * u), a = ink[index];
+    store(color, size, index, mix(pixel(color, size, index) + BEAM * (0.8f * u), rgb(2.5f, 2.9f, 3.6f), saturate(light / (light + a + 1e-4f))));
+    ink[index] = a + light * (1 - a);
+}
+
+LOOK(dawn_tint, double amount) {
+    PATCH
+    float ex = (x - p.width / 2) / (p.width / 2 + 1.6f * p.x_height), ey = (p.base - 0.15f * p.x_height - y) / (2.5f * p.x_height), r = sqrtf(ex * ex + ey * ey);
+    float up = smoothstep(-0.16f, 0.22f, ey), angle = atan2f(ey + 0.12f, ex);
+    float ray = 0.62f + 0.38f * clamp(sample_noise(n1, 0.21f * angle + p.seed, 0.012f * t) + 0.6f * sinf(17 * angle + 0.5f * t), -1.0f, 1.0f);
+    float glow = u * up * expf(-2.6f * r * r) * smoothstep(1.0f, 0.55f, r) * mix(1.0f, ray, smoothstep(0.05f, 0.45f, r)) * 0.62f, a = ink[index];
+    Color sun = mix(rgb(1.75f, 1.18f, 0.62f), rgb(1.25f, 0.62f, 0.30f), smoothstep(0.1f, 0.9f, r));
+    store(color, size, index, mix(sun, pixel(color, size, index) * (1 + 0.75f * u), saturate(a / (a + glow * (1 - a) + 1e-4f))));
+    ink[index] = a + glow * (1 - a);
+}
+
+LOOK(alarm_tint, double amount, Image halo) {
+    PATCH
+    float turn = 6.2831853f * 1.45f * t, d = (x / p.width - 0.5f - 0.85f * sinf(turn)) / 0.42f, beam = expf(-d * d) * smoothstep(-0.35f, 0.35f, cosf(turn)), a = ink[index];
+    float around = 0.55f * u * saturate(1.6f * halo[index]) * (0.12f + 0.88f * beam);
+    Color lit = mix(pixel(color, size, index), rgb(0.95f, 0.10f, 0.06f) * (0.70f + 2.1f * beam), u * (0.82f + 0.18f * beam));
+    store(color, size, index, mix(rgb(1.3f, 0.10f, 0.05f), lit, saturate(a / (a + around * (1 - a) + 1e-4f))));
+    ink[index] = a + around * (1 - a);
+}
+
+LOOK(rust_tint, double amount) {
+    PATCH
+    float patches = 0.5f + 0.30f * sample_noise(n3, x / 460 + p.seed, y / 460), grain = saturate(0.5f + 0.35f * sample_noise(n3, x / 120, y / 120 + p.seed));
+    float eaten = smoothstep(1.15f - 1.30f * u, 1.40f - 1.30f * u, patches + 0.25f * grain);
+    Color crust = mix(rgb(0.045f, 0.018f, 0.011f), rgb(0.34f, 0.115f, 0.042f), grain * grain) + rgb(0.05f, 0.05f, 0.05f) * smoothstep(0.75f, 1.0f, grain);
+    store(color, size, index, mix(pixel(color, size, index), crust, eaten));
+    ink[index] *= 1 - 0.75f * eaten * smoothstep(0.55f, 0.80f, u) * smoothstep(0.30f, 0.12f, grain);
 }

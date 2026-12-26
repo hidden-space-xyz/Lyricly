@@ -101,7 +101,7 @@ Both extend `NightTimeline`, which places the title and the shooting stars and t
 
 Create a folder in `backgrounds/`; nothing else has to be registered.
 
-1. In `__init__.py`, define `AREA`, the shape that the words fill, and `Timeline`, a subclass of the one in `timeline.py`. Its `MOODS` are the curves that follow the intensity of the song, its `EVENTS` are the one-off events, and `place_events` gives them their automatic moments. This file must not import PyTorch.
+1. In `__init__.py`, define `AREA`, the shape that the words fill, and `Timeline`, a subclass of the one in `timeline.py`. Its `MOODS` are the curves that follow the intensity of the song, its `EVENTS` are the one-off events, and `place_events` gives them their automatic moments. `LEADS` says how many seconds before its end a section starts to change into the next one, when it is not the usual time. This file must not import PyTorch.
 2. In `scene.py`, define `Scene`, a subclass of the one in `render/scene.py`, with a `draw` method that returns the picture in linear light.
 3. If it has its own kernels, put them in a `kernels` folder with a `load` like the one of the lake. Its `include` compiles other files of the folder before each one.
 4. Describe its curves and events in [configuration.md](configuration.md).
@@ -152,6 +152,7 @@ class Scene(scene.Scene):
 
 2. If moving, turning, scaling, blurring or fading the word is not enough, write a `Look` in `render/word_looks.py`, with a `key` that the effect sets in the state and the `stages` in which it acts, and give it its place in `LOOKS`. Each stage is a kernel called `<key>_<stage>` in `render/kernels/looks.cu`: `bend` moves the points where the word is read, `read` reads its ink, `tint` changes the ink or the colour, and `finish` acts after the blur. The effects, the entrances and the exits can share it.
 3. If it needs time after the word is sung, give it a `linger`, and if it hits the rest of the verse, a `blow`: `@EFFECTS.add(linger=0.4, blow=0.2)`.
-4. Describe it in [script-format.md](script-format.md).
+4. To draw more copies of the word, add them to `q["echoes"]`: the offset and the opacity of each one and, optionally, its scale, its blur and the other values of the state that change in it.
+5. Describe it in [script-format.md](script-format.md).
 
 Entrances and exits are added in the same way, in `animation/entrances.py` and `animation/exits.py`; both return the opacity of the word. Write them at the pace of a normal section, because `tempo.py` slows them down or speeds them up in the others. The effect of the word, if it has one, has already changed the state when they run, so they add to it instead of replacing it. To make `lyricly script` choose them, add them to `STYLES` in `autoscript.py`.

@@ -107,8 +107,8 @@ class Lyrics:
                     continue
                 drawings = []
                 for ex, ey, ea, *more in q["echoes"]:
-                    scale, blur = more or (1.0, 1.2)
-                    ghost = {**q, "dx": q["dx"] + ex, "dy": q["dy"] + ey, "sx": q["sx"] * scale, "sy": q["sy"] * scale, "blur": q["blur"] + blur}
+                    scale, blur, changes = (*more, *(1.0, 1.2, {})[len(more):])
+                    ghost = {**q, "dx": q["dx"] + ex, "dy": q["dy"] + ey, "sx": q["sx"] * scale, "sy": q["sy"] * scale, "blur": q["blur"] + blur, **changes}
                     drawings.append((self.shapes.trace(p, ghost, t), q["alpha"] * ea, q["alpha"] * ea))
                 drawings.append((self.shapes.trace(p, q, t), q["alpha"], min(1.0, q["alpha"] * q["mirror_alpha"])))
                 for drawing, alpha, mirror_alpha in drawings:

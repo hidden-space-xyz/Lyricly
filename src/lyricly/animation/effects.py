@@ -15,6 +15,23 @@ EFFECTS = Registry(entrance=None, linger=0.0, blow=None)
 
 
 @EFFECTS.add()
+def alarm(p, q, now):
+    """Turn red under the beam of a siren."""
+    q["alarm"] = smoothstep(-0.10, 0.12, now.since) * mix(1.0, 0.45, smoothstep(0.8, 1.8, now.after))
+
+
+@EFFECTS.add(linger=0.2)
+def align(p, q, now):
+    """Start as a double image and line up."""
+    off = 1 - smoothstep(0.05, 0.75, now.since)
+    x, y = 0.55 * p["x_height"] * off, 0.20 * p["x_height"] * off * math.cos(now.since * 9)
+    if off:
+        q["echoes"] += [(x, -y, 0.60 * off**0.5, 1.0, 0.6), (-x, y, 0.60 * off**0.5, 1.0, 0.6)]
+    q["alpha"] *= 1 - 0.45 * off
+    q["light"] *= 1 + 0.80 * math.exp(-(((now.since - 0.78) / 0.10) ** 2))
+
+
+@EFFECTS.add()
 def approach(p, q, now):
     """Grow from far away."""
     u = ease_out((now.since + 0.05) / 0.40)
@@ -72,6 +89,17 @@ def brim(p, q, now):
     q["sx"] *= 1 + 0.045 * u
     q["sy"] *= 1 + 0.075 * u
     q["drip"] = 0.75 * smoothstep(0.38, 1.15, now.after)
+
+
+def appear(p, q, now):
+    """Enter at once, when the word starts."""
+    return float(now.since > -0.12)
+
+
+@EFFECTS.add(entrance=appear, linger=0.3)
+def build(p, q, now):
+    """Rise floor by floor, instead of entering like the verse."""
+    q["floors"] = min(1.0, max(0.0, (now.since + 0.12) / 0.80))
 
 
 @EFFECTS.add()
@@ -150,6 +178,24 @@ def coin(p, q, now):
 def crack(p, q, now):
     """Crack without breaking."""
     q["crack"] = ease_out((now.after + 0.08) / 0.40)
+
+
+@EFFECTS.add(linger=0.4, blow=0.04)
+def crush(p, q, now):
+    """Be flattened under a weight."""
+    hit, press = min(max((now.after + 0.06) / 0.10, 0.0), 1.0) ** 2, smoothstep(0.30, 0.95, now.after)
+    flat = 0.32 * hit + 0.16 * press
+    q["sy"] *= 1 - flat
+    q["sx"] *= 1 + 0.07 * hit + 0.04 * press
+    q["dy"] += p["pivot"] * flat
+    q["dx"] += 1.4 * press * math.sin(now.t * 67)
+    impact(q, now.after - 0.04, 5.0, p["seed"])
+
+
+@EFFECTS.add(linger=0.4)
+def dawn(p, q, now):
+    """Have the sun rise behind it."""
+    q["dawn"] = smoothstep(-0.20, 0.90, now.since)
 
 
 @EFFECTS.add()
@@ -291,6 +337,12 @@ def fall(p, q, now):
 def fit(p, q, now):
     """Lock its pieces into place, one by one."""
     q["tiles"] = "locked", min(1.0, max(0.0, (now.since + 0.08) / 0.85))
+
+
+@EFFECTS.add(linger=0.2)
+def flap(p, q, now):
+    """Go through its letters like the board of a station."""
+    q["flaps"] = min(1.0, max(0.0, (now.since + 0.20) / 0.80))
 
 
 @EFFECTS.add()
@@ -559,10 +611,10 @@ def sink(p, q, now):
 def slope(p, q, now):
     """Tilt like a slope and slip down."""
     u, slip = ease_out((now.after + 0.18) / 0.40), max(0.0, now.after - 0.25)
-    angle = 7.5 * u
+    angle = 6.0 * u
     q["rot"] += angle
     q["dx"] += 95 * slip**2 * math.cos(math.radians(angle))
-    q["dy"] += 95 * slip**2 * math.sin(math.radians(angle)) + 4 * u
+    q["dy"] += 95 * slip**2 * math.sin(math.radians(angle)) - 5 * u
 
 
 @EFFECTS.add()
@@ -710,3 +762,130 @@ def wreck(p, q, now):
     q["rot"] += 5.5 * math.sin(d * 4.4) * smoothstep(0.0, 0.25, d) * (1 - 0.6 * u) + 11 * u
     q["dy"] += 0.07 * p["x_height"] * math.sin(d * 5.9) + 0.62 * p["x_height"] * u
     q["flood"] = 0.30 * smoothstep(0.0, 0.25, d) + 0.42 * u
+
+
+@EFFECTS.add(linger=0.4)
+def implode(p, q, now):
+    """Collapse into itself and leave only its outline."""
+    u = smoothstep(-0.05, 0.38, now.after) ** 2
+    size = 1 - 0.94 * u
+    if u:
+        q["echoes"] += [(0.0, 0.0, 0.95 * u, 1 / size, 0.3, {"hollow": 1.0, "light": 1.0})]
+    q["sx"] *= size
+    q["sy"] *= size
+    q["light"] *= 1 + 2.2 * u
+
+
+@EFFECTS.add(linger=0.3)
+def mirage(p, q, now):
+    """Shimmer in the distance until it is hardly there."""
+    u = smoothstep(-0.20, 0.90, now.after)
+    q["ripple"] += 7.0 * p["unit"] * u
+    q["sy"] *= 1 + 0.16 * u + 0.05 * u * math.sin(now.t * 5.3)
+    q["dy"] -= 0.20 * p["x_height"] * u
+    q["blur"] += 2.2 * u
+    q["alpha"] *= 1 - u * (0.62 + 0.16 * math.sin(now.t * 7.1))
+
+
+@EFFECTS.add(linger=0.3)
+def mirror(p, q, now):
+    """See its own reflection."""
+    u = smoothstep(-0.10, 0.45, now.since)
+    if u:
+        far = 2 * p["pivot"] + mix(0.55, 0.12, u) * p["x_height"]
+        q["echoes"] += [(0.0, far, 0.50 * u, 1.0, 1.0, {"turn": ("x", math.pi), "ripple": 1.6 * p["unit"]})]
+
+
+@EFFECTS.add(linger=0.3)
+def miss(p, q, now):
+    """Lose one letter, which falls and leaves its gap."""
+    count = sum(letter.isalpha() for letter in p["text"])
+    gap, d = (count // 2 / count, (count // 2 + 1) / count), max(0.0, now.after - 0.02)
+    if d:
+        q["echoes"] += [(0.0, 640 * d**2, 1 - smoothstep(0.35, 0.60, d), 1.0, 0.0, {"part": ("inside", *gap), "rot": 55 * d})]
+        q["part"] = "outside", *gap
+
+
+@EFFECTS.add(linger=0.3)
+def pile(p, q, now):
+    """Gather copies that fall and pile up next to it, on the outer side of the frame."""
+    side = -1 if p["cx"] < 960 else 1
+    for n in range(12):
+        u = min(max((now.since + 0.05 - 0.07 * n) / 0.20, 0.0), 1.0)
+        if u:
+            x = side * ((0.65 + 0.285 * (n % 2)) * p["width"] + 7 * math.sin(n * 2.4))
+            y = 0.42 * p["x_height"] - 0.40 * p["x_height"] * (n // 2)
+            q["echoes"] += [(x, y - 2.2 * p["x_height"] * (1 - u * u), 0.80 * u, 0.26, 0.2, {"rot": 7 * math.sin(n * 4.1)})]
+
+
+@EFFECTS.add(linger=0.3)
+def project(p, q, now):
+    """Cast two images of itself ahead, which grow until they fade."""
+    for at in (-0.12, 0.26):
+        u = (now.after - at) / 0.62
+        if 0 < u < 1:
+            q["echoes"] += [(0.0, 0.0, 0.42 * (1 - u) ** 1.2, 1 + 1.10 * ease_out(u), 0.5 + 5.0 * u)]
+            q["light"] *= 1 + 0.5 * math.exp(-9 * u)
+
+
+@EFFECTS.add(linger=0.4)
+def rust(p, q, now):
+    """Rust."""
+    q["rust"] = smoothstep(-0.35, 0.95, now.after)
+
+
+@EFFECTS.add(linger=0.3)
+def shed(p, q, now):
+    """Run away from itself and leave its empty outline behind."""
+    lean, run = smoothstep(-0.18, 0.06, now.after), max(0.0, now.after - 0.04)
+    x = -14 * p["unit"] * lean * math.exp(-run * 9) + 1900 * run**2
+    if lean:
+        q["echoes"] += [(x, 0.0, 1 - smoothstep(0.42, 0.75, run), 1.0, 0.0, {"skew": 0.20 * lean, "blur_x": min(46.0, 150 * run), "hollow": 0.0})]
+    q["hollow"] = min(1.0, 2.0 * lean)
+    q["alpha"] *= mix(1.0, 0.85, lean)
+
+
+@EFFECTS.add(linger=0.4)
+def sign(p, q, now):
+    """Be signed with a pen."""
+    q["sign"] = 1.02 * smoothstep(-0.12, 0.50, now.after)
+
+
+@EFFECTS.add(linger=0.6)
+def spark(p, q, now):
+    """Throw sparks like a firework."""
+    u = min(1.0, (now.after + 0.10) / 1.25)
+    if u > 0:
+        q["echoes"] += [(0.0, 0.0, 1.0, 1.0, 0.0, {"blast": 0.06 + 0.94 * u})]
+        q["light"] *= 1 + 1.1 * math.exp(-u * 6)
+
+
+@EFFECTS.add(linger=0.4, blow=0.0)
+def thunder(p, q, now):
+    """Be struck by lightning."""
+    strokes = [(now.after - at, power) for at, power in ((-0.04, 1.0), (0.10, 0.75), (0.27, 0.55))]
+    flash = max(power * math.exp(-13 * d) if d > 0 else 0.0 for d, power in strokes)
+    q["bolt"] = flash if flash > 0.02 else 0.0
+    q["light"] *= 1 + 2.4 * flash
+    impact(q, now.after, 8.0, p["seed"])
+
+
+@EFFECTS.add(linger=0.4)
+def tick(p, q, now):
+    """Turn in jumps like the hand of a clock."""
+    for step in range(4):
+        d = now.after + 0.16 - 0.25 * step
+        if d > 0:
+            q["rot"] += 3.4 * (1 - math.exp(-d * 38) * math.cos(d * 60))
+
+
+@EFFECTS.add(linger=0.3)
+def unroof(p, q, now):
+    """Have its upper half torn off by the wind."""
+    loose, run = smoothstep(-0.10, 0.12, now.after), max(0.0, now.after - 0.10)
+    if loose:
+        x, y = 1500 * run**2, -0.10 * p["x_height"] * loose - 330 * run + 160 * run**2
+        turned = -2.5 * loose + 1.2 * loose * math.sin(now.t * 55) + 70 * run
+        q["echoes"] += [(x, y, 1 - smoothstep(0.45, 0.80, run), 1.0, 0.0, {"part": ("above",), "rot": turned, "blur_x": min(16.0, 40 * run)})]
+        q["part"] = ("below",)
+    impact(q, now.after - 0.10, 4.0, p["seed"])

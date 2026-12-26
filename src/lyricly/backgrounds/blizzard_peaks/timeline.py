@@ -16,6 +16,7 @@ class Timeline(timeline.NightTimeline):
         "push": (0.0, {"SOFT": (0.0, 0.12), "NORMAL": (0.24, 0.42), "INTENSE": (0.60, 0.80), "VERY INTENSE": (0.88, 1.0)}),
     }
     EVENTS = timeline.NightTimeline.EVENTS | {"lightning": 3}
+    LEADS = {"VERY INTENSE": 2.5}
 
     def place_events(self, verses, notes):
         super().place_events(verses, notes)

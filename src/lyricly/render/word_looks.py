@@ -451,6 +451,31 @@ class Tiles(Look):
         return float(amount), int(kind == "locked")
 
 
+class Floors(Look):
+    """The word built from below: how much of it stands."""
+
+    key, stages, neutral = "floors", ("bend",), 1.0
+
+    def margins(self, p, q):
+        return 0.0, 0.0, p["x_height"], 0.0
+
+
+class Flaps(Look):
+    """The word as the flaps of a board: how much of their turns they have done."""
+
+    key, stages, neutral = "flaps", ("bend",), 1.0
+
+
+class Part(Look):
+    """A part of the word: ``above`` or ``below`` a tear, or ``inside`` or ``outside`` two fractions of the width."""
+
+    key, stages, neutral = "part", ("bend",), None
+
+    def values(self, p, q, patch):
+        kind, *limits = q["part"]
+        return *(limits or (0.0, 1.0)), ("above", "below", "inside", "outside").index(kind)
+
+
 class Flood(Look):
     """Water that rises over the word."""
 
@@ -528,6 +553,51 @@ class Stamp(Look):
         return room, room, 0.8 * p["x_height"], 0.9 * p["x_height"]
 
 
+class Sign(Look):
+    """A pen that signs below the word."""
+
+    key, stages = "sign", ("tint",)
+
+    def margins(self, p, q):
+        return 0.4 * p["x_height"], 0.6 * p["x_height"], 0.0, 0.8 * p["x_height"]
+
+
+class Bolt(Look):
+    """A lightning bolt that falls on the word."""
+
+    key, stages = "bolt", ("tint",)
+
+    def margins(self, p, q):
+        return 1.5 * p["x_height"], 1.5 * p["x_height"], 9.0 * p["x_height"], 0.0
+
+
+class Dawn(Look):
+    """The light of the sun behind the word."""
+
+    key, stages = "dawn", ("tint",)
+
+    def margins(self, p, q):
+        return 1.8 * p["x_height"], 1.8 * p["x_height"], 1.8 * p["x_height"], 0.6 * p["x_height"]
+
+
+class Alarm(Look):
+    """The red beam of a siren that goes round."""
+
+    key, stages = "alarm", ("tint",)
+
+    def margins(self, p, q):
+        return (0.7 * p["x_height"],) * 4
+
+    def values(self, p, q, patch):
+        return float(q["alarm"]), gaussian_blur(patch.ink[None], 9 * p["unit"], 9 * p["unit"])
+
+
+class Rust(Look):
+    """Iron that rust eats."""
+
+    key, stages = "rust", ("tint",)
+
+
 class Scan(Look):
     """A line of light that measures the word and leaves a ruler below."""
 
@@ -571,6 +641,6 @@ class Stain(Look):
 
 
 LOOKS = (
-    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Candle,
-    Spotlight, Strike, Shine, Forget, Snow, Bury, Chain, Circle, Stamp, Scan, Dust, Blast, Stain,
+    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Floors, Flaps, Part, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Rust, Candle, Alarm,
+    Spotlight, Strike, Shine, Forget, Snow, Bury, Chain, Circle, Stamp, Sign, Scan, Dawn, Bolt, Dust, Blast, Stain,
 )
