@@ -47,10 +47,10 @@ static __device__ float ridges(float x, float z, float advance, float gathered) 
 }
 
 static __device__ float barchan(float x, float z, float crest, float tall, float run) {
-    const float middle = 37, half = 32, length = 47;
+    const float middle = 78, half = 42, length = 56;
     float w = (z - middle) / half;
     if (fabsf(w) >= 1 || tall <= 0) return 0;
-    float h = tall * powf(1 - w * w, 1.15f), d = x - crest - 16 * w * w - 2.3f * waves(z / 14, 0.02f * crest, 321).h - 0.45f * waves(z / 3.7f, 0.05f * crest, 323).h;
+    float h = tall * powf(1 - w * w, 1.15f), d = x - crest - 20 * w * w - 2.3f * waves(z / 14, 0.02f * crest, 321).h - 0.45f * waves(z / 3.7f, 0.05f * crest, 323).h;
     if (d < -length || d > 30) return 0;
     float back = h * square(1 - square((d - 2.2f) / (length + 2.2f))), brink = h * square(1 - square(2.2f / (length + 2.2f)));
     float climb = smoothstep(-length, -0.55f * length, d) * smoothstep(-0.5f, -7.0f, d);
@@ -58,7 +58,7 @@ static __device__ float barchan(float x, float z, float crest, float tall, float
         float u = (x - 0.020f * run + 2.6f * layered(z / 11, x / 24, 341, 2)) / 6.4f, id = floorf(u);
         back += climb * 0.040f * h * ((0.45f + 0.9f * saturate(0.5f + 0.7f * waves(z / 9 + 5.3f * id, 0.5f, 351).h)) * swell(u - id, 2.1f) - 0.35f);
     }
-    float lee = brink - SLIP / sqrtf(1 + square(32 * w / half)) * d;
+    float lee = brink - SLIP / sqrtf(1 + square(40 * w / half)) * d;
     float r = lee / (0.10f * h + 0.05f);
     lee = r < 1 ? 0.25f * square(fmaxf(r + 1, 0.0f)) * (0.10f * h + 0.05f) : lee;
     return fmaxf(fminf(back, lee), 0.0f);

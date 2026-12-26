@@ -1,4 +1,4 @@
-"""A wooden ship stranded among dunes at night, that a sandstorm takes apart and a dune buries and gives back."""
+"""A wooden ship stranded among dunes at night, which the wind and the sandstorms take apart plank by plank."""
 
 from ...text.area import HalfDisc
 from .composition import FLOOR, WORDS_RADIUS

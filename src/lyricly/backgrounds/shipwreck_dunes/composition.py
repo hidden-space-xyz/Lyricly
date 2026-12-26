@@ -1,8 +1,8 @@
 """Where things are in the picture, in units of a 1920x1080 frame, and in the desert, in metres."""
 
 HORIZON = 806
-FLOOR = 716
-WORDS_RADIUS = 636.0
+FLOOR = 694
+WORDS_RADIUS = 624.0
 WORDS_END = 1000
 LIGHT_X, LIGHT_H = -650.0, 548.0
 PIVOT = 480.0

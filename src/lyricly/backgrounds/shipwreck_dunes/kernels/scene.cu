@@ -46,14 +46,14 @@ static __device__ float travel(Image map, Image crests, Image n1, Vec eye, Vec d
             was = over;
             if (near > 0.002f) {
                 float r = w.run, wisp = sample_noise(n1, (x - r) / 19 + 0.003f * z, z / 6.3f + 0.45f * y) + 0.75f * sample_noise(n1, (x - 1.3f * r) / 7.5f + 0.4f, z / 2.6f + 0.9f * y);
-                *thick += near * powf(smoothstep(-0.9f + 0.4f * (1 - w.storm), 2.1f, wisp), 1.5f) * last * ray;
+                *thick += near * 1.7f * powf(smoothstep(-0.9f + 0.4f * (1 - w.storm), 2.1f, wisp), 2.1f) * last * ray;
             }
         }
         step = fminf(step, limit - k + 0.001f);
         k += step;
         last = step;
     }
-    return limit;
+    return k < limit ? k : limit;
 }
 
 static __device__ bool touch(Image piece, Vec o, Vec d, float* k, Vec* normal, Vec* at) {
@@ -94,6 +94,12 @@ static __device__ Color paint_wood(Image n1, Image n3, float tone, float along, 
     Color old = mix(rgb(0.150f, 0.128f, 0.110f), rgb(0.255f, 0.232f, 0.208f), saturate(0.45f + 0.30f * patch)), fresh = mix(rgb(0.400f, 0.262f, 0.142f), rgb(0.560f, 0.392f, 0.230f), saturate(0.5f + 0.25f * patch));
     float worn = 1 - tone, level = 1 + (0.10f + 0.10f * worn) * grain + 0.07f * vein - 0.62f * split * (0.25f + 0.75f * worn);
     if (kind == 7) return rgb(0.115f, 0.098f, 0.080f);
+    if (kind == 8 || kind == 10) {
+        float stain = sample_noise(n1, along / 2.1f + 0.3f, across / 2.9f + 0.1f), weave = (1 + 0.05f * vein + 0.10f * patch) * (1 - 0.30f * smoothstep(0.462f, 0.495f, fabsf(wrap(along * 5.5f) - 0.5f))) * (1 - 0.32f * smoothstep(0.2f, 1.7f, stain)) * mix(1.0f, 0.72f, smoothstep(0.55f, 1.0f, across));
+        return (kind == 10 ? rgb(0.27f, 0.070f, 0.050f) : rgb(0.45f, 0.395f, 0.315f)) * weave;
+    }
+    if (kind == 9) fresh = rgb(0.58f, 0.545f, 0.475f) * (1 + 0.05f * patch);
+    if (kind == 11) fresh = fresh * rgb(0.92f, 0.98f, 1.06f);
     return mix(old, fresh, tone) * clamp(level, 0.12f, 1.6f);
 }
 
@@ -114,17 +120,21 @@ static __device__ Color shade_wood(Image map, Image hull, Image planks, Image sh
     open = mix(0.10f, 1.0f, saturate(sum / 2.0833f));
     float over = p.y - ground(map, p.x, p.z), low = saturate(over / 0.9f);
     Color albedo = paint_wood(n1, n3, wood.tone, wood.along, wood.across, wood.kind, 0.0f);
-    float dust = smoothstep(0.50f, 0.86f, n.y + 0.10f * sample_noise(n1, p.x / 3, p.z / 3)) * 0.80f * (wood.kind == 7 ? 0.0f : 1.0f) + 0.55f * (1 - smoothstep(0.0f, 0.35f, over + 0.08f * sample_noise(n3, p.x / 4, p.z / 4)));
-    albedo = mix(albedo, rgb(0.52f, 0.41f, 0.30f), saturate(dust));
+    float dust = smoothstep(0.50f, 0.86f, n.y + 0.10f * sample_noise(n1, p.x / 3, p.z / 3)) * mix(0.70f, 0.30f, ship[12]) * (wood.kind == 7 ? 0.0f : 1.0f) + 0.55f * (1 - smoothstep(0.0f, 0.35f, over + 0.08f * sample_noise(n3, p.x / 4, p.z / 4)));
+    if (wood.kind == 8 || wood.kind == 10) {
+        float through = fmaxf(0.0f, -facing), shade = through > 0 ? ship_shade(hull, planks, ship, q + m * -0.09f, aboard(ship, to), 0.02f) : 0;
+        key += 0.50f * through * shade;
+        dust = 0;
+    }
     Color c = air.tone * (key * w.light * 1.15f) + air.fill * (1.65f * open * (0.18f + 0.82f * fmaxf(0.0f, dot(n, fill)))) + air.ambient * (2.1f * open * (0.55f + 0.45f * n.y));
     c = c + (air.tone * (0.050f * w.light) + air.fill * 0.32f) * rgb(1.0f, 0.80f, 0.62f) * (open * saturate(0.5f - 0.5f * n.y) * (0.45f + 0.55f * (1 - low)));
-    return albedo * c;
+    return mix(albedo, rgb(0.52f, 0.41f, 0.30f), saturate(dust)) * c;
 }
 
 static __device__ float snakes(Image n1, float x, float z, float run) {
     float bend = sample_noise(n1, (x - 0.8f * run) / 27, z / 19), gust = smoothstep(-1.1f, 1.3f, sample_noise(n1, (x - 0.6f * run) / 85, z / 41 + 0.3f));
     float a = sample_noise(n1, (x - run) / 62, (z + 1.1f * bend) / 3.4f), b = sample_noise(n1, (x - 1.2f * run) / 31 + 0.4f, (z + 0.7f * bend) / 1.7f + 0.2f);
-    return gust * (0.60f * smoothstep(0.1f, 1.9f, a) + 0.55f * smoothstep(0.2f, 2.0f, b) + 0.25f * expf(-square(a / 0.35f)));
+    return gust * (0.75f * smoothstep(0.0f, 1.5f, a) + 0.70f * smoothstep(0.1f, 1.6f, b) + 0.20f * expf(-square(a / 0.35f)));
 }
 
 static __device__ __forceinline__ float ripple(Image ripples, float x, float z) { return sample_tile(ripples, RIPPLES, x, z); }
@@ -208,9 +218,9 @@ static __device__ Color shade_sand(
         float spot = expf(-1.6f * (square(dx / pixel) + square(dz / (pixel * stretch)))), beat = powf(0.5f + 0.5f * sinf(w.time * (0.5f + 0.9f * chance(i, j, 62)) + 6.28f * chance(i, j, 63)), 5.0f);
         if (chance(i, j, 61) > 0.72f) c = c + air.tone * (0.75f * key * w.light * beat * spot * smoothstep(0.012f, 0.005f, pixel));
     }
-    float blur = smoothstep(0.20f, 1.4f, pixel * stretch), thread = mix(snakes(n1, p.x, p.z, w.run), 0.24f, blur);
-    float blown = saturate(w.flow * (0.06f + 1.05f * thread) + 0.55f * w.storm * w.storm * (0.35f + thread)) * mix(0.62f, 0.90f, smoothstep(4.0f, 16.0f, depth)) * (1 - 0.6f * steep);
-    return mix(c, air.powder * (0.95f + 0.55f * thread) + air.tone * rgb(1.0f, 0.86f, 0.70f) * (w.light * (0.040f + 0.170f * key)), blown);
+    float blur = fmaxf(smoothstep(0.20f, 1.4f, pixel * stretch), 0.85f * smoothstep(26.0f, 80.0f, depth)), thread = mix(snakes(n1, p.x, p.z, w.run), 0.24f, blur);
+    float blown = saturate(w.flow * (0.05f + 1.35f * thread) + 0.55f * w.storm * w.storm * (0.35f + thread)) * mix(0.62f, 0.90f, smoothstep(4.0f, 16.0f, depth)) * (1 - 0.6f * steep);
+    return mix(c, air.powder * (0.95f + 0.70f * thread) + air.tone * rgb(1.0f, 0.86f, 0.70f) * (w.light * (0.060f + 0.290f * key)), blown);
 }
 
 extern "C" __global__ void backdrop(
@@ -248,7 +258,7 @@ extern "C" __global__ void backdrop(
         Vec direction = aboard(ship, straight), found = vec(0, 0, 0);
         float s = 0.3f, far = 90;
         Wood wood;
-        if (enclose(eye_aboard, direction, &s, &far)) {
+        if (enclose(ship, eye_aboard, direction, &s, &far)) {
             for (int j = 0; j < 130 && s < far; j++) {
                 wood = timber(hull, planks, ship, eye_aboard + direction * s);
                 if (wood.d < 0.0025f + 0.00022f * s) {
@@ -263,6 +273,11 @@ extern "C" __global__ void backdrop(
         Vec side, spot, n, mark;
         for (int j = 0; j < loose_count; j++) {
             if (!touch(loose + LOOSE_VALUES * j, eye, d, &hit, &n, &mark) || hit > barrier) continue;
+            if (loose[LOOSE_VALUES * j + 15] > 1.5f) {
+                float half_x = loose[LOOSE_VALUES * j + 12], half_y = loose[LOOSE_VALUES * j + 13], down = 0.5f + 0.5f * mark.y / half_y, beat = 9 * w.time + 2.1f * j;
+                if (fabsf(mark.x - 0.30f * half_x * sinf(5 * down + beat)) > half_x * (0.95f - 0.55f * down * down + 0.10f * sinf(17 * down + j)) * (0.75f + 0.25f * sinf(3 * down + 0.7f * beat))) continue;
+                n = unit(n + vec(0.55f * sinf(6 * down + beat), 0.25f * sinf(4 * down - beat), 0.35f * sinf(5 * down + 1.3f * beat)));
+            }
             barrier = hit;
             flying = loose + LOOSE_VALUES * j;
             side = n;
@@ -273,8 +288,8 @@ extern "C" __global__ void backdrop(
         bool solid = reach < FAR_AWAY;
         wooden = wooden && reach >= barrier;
         if (wooden && flying) {
-            float key = fmaxf(0.0f, dot(side, moon()));
-            Color albedo = paint_wood(n1, n3, flying[15], spot.x, spot.y + spot.z, 1, 0.3f);
+            float key = flying[15] > 1.5f ? 0.75f * fabsf(dot(side, moon())) : fmaxf(0.0f, dot(side, moon()));
+            Color albedo = flying[15] > 1.5f ? rgb(0.45f, 0.395f, 0.315f) : paint_wood(n1, n3, flying[15], spot.x, spot.y + spot.z, 1, 0.3f);
             c = albedo * (air.tone * (key * w.light * 1.15f) + air.fill * (1.5f * (0.25f + 0.75f * fmaxf(0.0f, dot(side, unit(vec(-0.42f, 0.46f, -0.78f)))))) + air.ambient * 1.9f);
         } else if (wooden) {
             float e = 0.006f + 0.0004f * s;

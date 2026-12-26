@@ -31,7 +31,7 @@ stranded in the desert, whose light and weather follow the intensity of the song
 - **Automatic script** — Typefaces, rows, entrances and exits are chosen for you, in a text file you can edit
 - **Transitions with the mood of the song** — In the calm parts the words are written, float or fade slowly; in the intense ones they strike at once and explode
 - **A scene that reacts** — Waves, fire and colour, or wind, snow, sand and lightning, follow the sections of the song; drums and voice move the light and the camera
-- **Three backgrounds** — An [eclipse over a lake](docs/configuration.md#eclipse_lake), [mountains where a blizzard rises](docs/configuration.md#blizzard_peaks) and [a shipwreck that a dune buries and gives back](docs/configuration.md#shipwreck_dunes)
+- **Three backgrounds** — An [eclipse over a lake](docs/configuration.md#eclipse_lake), [mountains where a blizzard rises](docs/configuration.md#blizzard_peaks) and [a stranded ship that the wind takes apart](docs/configuration.md#shipwreck_dunes)
 - **A title in the stars** — A shooting star crosses the sky, its dust settles into the name of the song and the wind carries it away
 - **Words in the scene** — The corona lights them, the water reflects them, and a tag in the lyrics makes them burn, shatter, freeze, drip or turn to dust
 - **Procedural picture** — Everything except the silhouettes of the reeds is computed on the GPU, with no stock footage and no image generator

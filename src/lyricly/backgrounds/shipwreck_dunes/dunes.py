@@ -10,10 +10,10 @@ from .plan import MAP_COLUMNS, MAP_ROWS
 from .texture import ripples, speckle
 
 CREEP = 0.036
-TALL, YOUNG = 7.4, 0.30
-BIRTH = -58.0
-GATHERED = 700.0
-FULL, STRANDED, EMPTY = 3.2, 0.95, 0.10
+TALL, YOUNG = 11.5, 0.35
+ENTERS, LEAVES = -78.0, 74.0
+GATHERED = 900.0
+EMPTY, FULL = -0.9, 0.75
 
 
 class Dunes:
@@ -26,16 +26,16 @@ class Dunes:
         self.ripples, self.speckle = ripples(), speckle()
         self.light_size = 1024 if frame.density <= 1 else 1536
 
-    def state(self, n, crest, over, mounds=()):
-        """Numbers that shape the ground; ``over`` is where the crest of the dune is when it covers the ship.
+    def state(self, n, mounds=()):
+        """Numbers that shape the ground.
 
-        The great dune is born low, far away, and grows while it travels with the sand that the wind brings up its back.
-        The more sand has run over the ground, the more of it has gathered against the ship.
+        The great dune is born low, crosses the picture behind the ship while the song lasts, as fast as the wind that
+        carries its sand, and grows on the way. The more sand has run over the ground, the more of it has gathered
+        against the ship and inside it.
         """
-        passed = max(crest - over, 0.0)
-        tall = TALL * mix(YOUNG, 1.0, smoothstep(BIRTH, 0.0, crest)) * mix(1.0, 0.24, smoothstep(0.0, 27.0, passed))
-        level = mix(FULL, EMPTY, smoothstep(7.0, 29.0, passed)) if passed else STRANDED
-        numbers = [float(self.advance[n]), crest, tall, level, min(level, 0.1) - 0.8, 1 - float(np.exp(-self.run[n] / GATHERED)), float(self.run[n]), 0]
+        gone, gathered = float(self.run[n] / self.run[-1]), 1 - float(np.exp(-self.run[n] / GATHERED))
+        crest, level = mix(ENTERS, LEAVES, gone), mix(EMPTY, FULL, gathered)
+        numbers = [float(self.advance[n]), crest, TALL * mix(YOUNG, 1.0, smoothstep(0.0, 0.6, gone)), level, level - 1.0, gathered, float(self.run[n]), 0]
         for mound in mounds:
             numbers += mound
         return torch.tensor(numbers, device=DEVICE, dtype=torch.float32)

@@ -43,7 +43,7 @@ extern "C" __global__ void march(float* output, Image shape, Image depth, int de
 
 extern "C" __global__ void smoke(float* output, Image depth, int depth_rows, int depth_columns, Image map, Image crests, Image n1, Image rig, int rows, int columns, double run_level, double time) {
     PIXEL(rows, columns)
-    const int steps = 84;
+    const int steps = 96;
     float step = (float)W / columns, run = run_level, t = time, total = 0, limit = 1e9f;
     View at = look(rig, (column + 0.5f) * step, (row + 0.5f) * step);
     float dx = at.x / FOCAL, dy = at.h / FOCAL, ray = sqrtf(dx * dx + dy * dy + 1);
@@ -52,7 +52,7 @@ extern "C" __global__ void smoke(float* output, Image depth, int depth_rows, int
     for (int k = 0; k < 4; k++) limit = fminf(limit, depth[min((int)((row + 0.25f + 0.5f * (k >> 1)) * depth_rows / rows), depth_rows - 1) * depth_columns + min((int)((column + 0.25f + 0.5f * (k & 1)) * depth_columns / columns), depth_columns - 1)]);
     float jitter = chance(column, row, 7);
     for (int k = 0; k < steps; k++) {
-        float a = 3.0f * powf(45.0f, (k + jitter) / steps);
+        float a = 3.0f * powf(92.0f, (k + jitter) / steps);
         if (a > limit) break;
         float x = rig[6] + dx * a, y = EYE + rig[7] + dy * a, z = rig[8] + a, skim = read_map(crests, MAP_ROWS / 2, MAP_COLUMNS / 2, x, z), drop = skim - ground(map, x, z), lee = smoothstep(0.03f, 1.1f, drop);
         if (lee <= 0) continue;
@@ -60,7 +60,7 @@ extern "C" __global__ void smoke(float* output, Image depth, int depth_rows, int
         if (d < 0.01f) continue;
         float curl = 0.55f * sample_noise(n1, (x - 0.7f * run) / 23, z / 14 + 0.06f * t), wave = (y + curl) / 2.4f;
         float wisp = sample_noise(n1, (x - run) / 46, z / 9 + wave) + 0.85f * sample_noise(n1, (x - 1.15f * run) / 21 + 0.4f, z / 4.1f + 1.9f * wave) + 0.60f * sample_noise(n1, (x - 1.3f * run) / 9, z / 1.9f + 3.7f * wave);
-        total += lee * d * powf(smoothstep(-0.8f, 2.7f, wisp), 1.7f) * a * (3.8067f / steps) * ray * smoothstep(135.0f, 50.0f, a);
+        total += lee * d * powf(smoothstep(-0.8f, 2.7f, wisp), 1.7f) * a * (4.5218f / steps) * ray * smoothstep(190.0f, 75.0f, a);
     }
     output[index] = total;
 }
@@ -114,7 +114,7 @@ extern "C" __global__ void grains(
     float away = 0.5f * (ahead[0] + ahead[1]);
     if (hidden(depth, rows, columns, ends[1], away)) return;
     float radius = (0.0009f + 0.0016f * q[4] * q[4]) * rig[0] * FOCAL / away, gust = sample_noise(n1, (wx - cx - 0.6f * d) / 70, (wz - cz) / 34 + 0.37f) + 0.6f * sample_noise(n1, (wx - cx - 0.8f * d) / 27, high / 9 + 0.7f);
-    float power = (0.9f + 2.6f * flow + 6.0f * storm * storm) * mix(1.0f, 0.45f, smoothstep(0.8f, 4.0f, high)) * fmaxf(radius * radius, 0.10f * radius) * presence * smoothstep(b, 0.70f * b, reach) * smoothstep(1.6f, 4.0f, away) * mix(0.8f, 0.20f + 2.1f * smoothstep(-0.7f, 1.5f, gust), saturate(1.6f * storm));
+    float power = (0.9f + 9.0f * flow * expf(-high / 0.7f) + 2.6f * flow + 6.0f * storm * storm) * mix(1.0f, 0.45f, smoothstep(0.8f, 4.0f, high)) * fmaxf(radius * radius, 0.10f * radius) * presence * smoothstep(b, 0.70f * b, reach) * smoothstep(1.6f, 4.0f, away) * mix(0.8f, 0.20f + 2.1f * smoothstep(-0.7f, 1.5f, gust), saturate(1.6f * storm));
     streak(canvas + (radius > 1.3f ? 2 : away > WORDS_DEPTH ? 0 : 1) * rows * columns, rows, columns, ends, power);
 }
 
@@ -137,4 +137,21 @@ extern "C" __global__ void pour(
     }
     if (hidden(depth, rows, columns, ends[1], ahead - 0.35f)) return;
     streak(canvas, rows, columns, ends, (0.024f + 0.040f * q[5]) * smoothstep(flow, flow - 0.15f, q[3]) * square(26 / ahead));
+}
+
+extern "C" __global__ void splinters(
+    float* canvas, Image seeds, Image breaks, int each, int count, Image depth, Image map, int rows, int columns, double speed, double angle_cosine, double angle_sine, Image rig
+) {
+    POINT(count)
+    Image from = breaks + 6 * (index / each), q = seeds + 6 * ((index + 977 * (int)from[4]) % 400000);
+    float age = from[3], ends[2][2], ahead = 0, wind = 0.35f * (float)speed, life = 0.45f + 0.65f * q[3];
+    if (age > life) return;
+    for (int k = 0; k < 2; k++) {
+        float a = fmaxf(age + (k - 0.5f) * 0.012f, 0.0f);
+        Vec p = vec(from[0] + 0.5f * (q[0] - 0.5f) * from[5] + (2.6f * (q[1] - 0.35f) * a + wind * a * a) , from[1] + (0.4f + 3.4f * q[2]) * a - 4.0f * a * a, from[2] + 0.4f * (q[4] - 0.5f) * from[5] - (0.4f + 2.2f * q[5]) * a);
+        if (p.y < ground(map, p.x, p.z)) return;
+        if (!cast(rig, angle_cosine, angle_sine, p, ends[k], &ahead)) return;
+    }
+    if (hidden(depth, rows, columns, ends[1], ahead - 0.5f)) return;
+    streak(canvas + (ahead > WORDS_DEPTH ? 0 : 1) * rows * columns, rows, columns, ends, (1.6f + 5.0f * q[3] * q[3]) * smoothstep(life, 0.6f * life, age) * smoothstep(0.0f, 0.10f, age) * square(24 / ahead) * 0.22f);
 }
