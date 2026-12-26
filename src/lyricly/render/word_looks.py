@@ -384,7 +384,7 @@ class Dust(Look):
 
 
 class Blast(Look):
-    """The word blown into incandescent sparks that fly away from its centre and cool down."""
+    """The word blown into incandescent sparks that fly away from its centre and cool down, or into sand."""
 
     key, stages = "blast", ("tint",)
 
@@ -396,10 +396,10 @@ class Blast(Look):
         points, weight = grains(p)
         canvas = torch.zeros_like(patch.ink)
         self.kernels["blast"].scatter(
-            points.shape[1], canvas, p["measures"], points, points.shape[1], *canvas.shape, float(q["blast"]), weight,
+            points.shape[1], canvas, p["measures"], points, points.shape[1], *canvas.shape, float(q["blast"]), float(q["grit"]), weight,
             patch.left, patch.top, math.cos(rot), math.sin(rot), float(q["sx"]), float(q["sy"]),
         )
-        return float(q["blast"]), gaussian_blur(canvas[None], 0.6, 0.6) + 0.5 * gaussian_blur(canvas[None], 2.6, 2.6)
+        return float(q["blast"]), float(q["grit"]), gaussian_blur(canvas[None], 0.6, 0.6) + 0.5 * gaussian_blur(canvas[None], 2.6, 2.6)
 
 
 class Arc(Look):
@@ -513,12 +513,15 @@ class Snow(Look):
 
 
 class Bury(Look):
-    """A drift of snow that swallows the lower part of the word."""
+    """A drift of snow, or of sand, that swallows the lower part of the word."""
 
     key, stages = "bury", ("tint",)
 
     def margins(self, p, q):
         return 0.9 * p["x_height"], 0.9 * p["x_height"], 0.0, 0.45 * p["x_height"]
+
+    def values(self, p, q, patch):
+        return float(q["bury"]), float(q["grit"])
 
 
 class Chain(Look):
@@ -629,6 +632,24 @@ class Metal(Look):
     key, stages = "metal", ("tint",)
 
 
+class Marble(Look):
+    """Polished marble with its veins."""
+
+    key, stages = "marble", ("tint",)
+
+
+class Seam(Look):
+    """A cut along the word that a thread sews up: how open it is and how far the thread has gone."""
+
+    key, stages, neutral = "seam", ("bend", "tint"), (0.0, 0.0)
+
+    def margins(self, p, q):
+        return (0.3 * p["x_height"],) * 4
+
+    def values(self, p, q, patch):
+        return tuple(map(float, q["seam"]))
+
+
 class Spotlight(Look):
     """The word in the dark under a round light: its strength, and where it is, at a fraction of the width."""
 
@@ -657,6 +678,6 @@ class Stain(Look):
 
 
 LOOKS = (
-    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Floors, Flaps, Part, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Rust, Candle, Alarm, Shade, Trace,
-    Spotlight, Strike, Shine, Forget, Snow, Bury, Chain, Circle, Stamp, Sign, Scan, Dawn, Bolt, Dust, Blast, Stain,
+    Cover, Ripple, Plume, Wave, Arc, Hop, Voice, Drip, Cut, Open, Crack, Claw, Jaws, Tiles, Floors, Flaps, Part, Flood, Pierce, Shards, Smear, Threads, Hide, Bars, Write, Burn, Hollow, Freeze, Ember, Metal, Marble, Rust, Candle, Alarm, Shade, Trace,
+    Spotlight, Strike, Shine, Forget, Snow, Bury, Chain, Circle, Stamp, Sign, Seam, Scan, Dawn, Bolt, Dust, Blast, Stain,
 )

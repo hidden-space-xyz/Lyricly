@@ -180,3 +180,14 @@ def burst(p, q, s):
     q["light"] *= 1 + 2.4 * swell
     q["blast"] = max(0.0, (s - 0.08) / 0.92)
     return 1.0
+
+
+@EXITS.add(duration=0.70, sudden=True)
+def sand(p, q, s):
+    """Swell and explode into sand, which the wind takes."""
+    swell = smoothstep(0.0, 0.12, s)
+    q["sx"] *= 1 + 0.06 * swell
+    q["sy"] *= 1 + 0.06 * swell
+    q["grit"] = 1.0
+    q["blast"] = max(0.0, (s - 0.06) / 0.94)
+    return 1.0

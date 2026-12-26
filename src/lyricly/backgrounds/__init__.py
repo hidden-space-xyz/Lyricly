@@ -1,7 +1,8 @@
 """The backgrounds that a song can have, one per folder.
 
 The package of a background offers ``Timeline``, with the curves and the events that it takes from the song, and
-``AREA``, where the words fit. Its module ``scene`` has ``Scene``, which draws it.
+``AREA``, where the words fit. It can also have ``SWAPS``, with the transitions that the automatic script uses instead
+of others because they suit the place better. Its module ``scene`` has ``Scene``, which draws it.
 """
 
 from importlib import import_module

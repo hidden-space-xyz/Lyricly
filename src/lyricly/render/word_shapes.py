@@ -11,15 +11,15 @@ from .word_looks import Ink, LOOKS, Patch
 
 LENS = 1300.0
 NEUTRAL = dict(
-    dx=0.0, dy=0.0, sx=1.0, sy=1.0, rot=0.0, skew=0.0, turn=None, blur=0.0, blur_x=0.0, alpha=1.0, mirror_alpha=1.0, light=1.0,
+    dx=0.0, dy=0.0, sx=1.0, sy=1.0, rot=0.0, skew=0.0, turn=None, blur=0.0, blur_x=0.0, alpha=1.0, mirror_alpha=1.0, light=1.0, grit=0.0,
 ) | {look.key: look.neutral for look in LOOKS}
 
 
 class WordShapes:
     """Turn the state of a word into pixels.
 
-    The state is a copy of ``NEUTRAL`` in which the animations have changed some values. The words fade out just
-    above the height ``floor`` of the frame.
+    The state is a copy of ``NEUTRAL`` in which the animations have changed some values. ``grit`` turns the sparks and
+    the snow of the looks that have them into sand. The words fade out just above the height ``floor`` of the frame.
     """
 
     def __init__(self, fine_noise, soft_noise, floor):

@@ -11,7 +11,7 @@ Two files decide how the lyrics are shown: `input/script.txt` describes the vers
 
 ## Sections
 
-A line in brackets sets the intensity from there on: `[SOFT]`, `[NORMAL]`, `[INTENSE]` or `[VERY INTENSE]`. It drives the weather and the camera. Over the lake it also drives the fire, the water and the colour: blue when it is soft, white when it is normal, orange when it is intense and red when it is very intense. In the mountains the colours stay natural and what grows is the blizzard.
+A line in brackets sets the intensity from there on: `[SOFT]`, `[NORMAL]`, `[INTENSE]` or `[VERY INTENSE]`. It drives the weather and the camera. Over the lake it also drives the fire, the water and the colour: blue when it is soft, white when it is normal, orange when it is intense and red when it is very intense. In the mountains and in the desert the colours stay natural and what grows is the blizzard or the sandstorm.
 
 It also sets the pace of the [transitions](#transitions).
 
@@ -91,6 +91,7 @@ In a [calm](configuration.md#songtoml) song, which is what `lyricly new` creates
 | `implode` | collapses into a point of light | — |
 | `erupt` | shoots upwards | — |
 | `burst` | explodes into sparks | intense, very intense |
+| `sand` | explodes into sand, which the wind takes | intense and very intense, in the desert |
 
 ## Word tags
 
@@ -153,6 +154,8 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `ember` | glows like an ember |
 | `endless` | drifts away while a light runs along its strokes again and again |
 | `engrave` | fills up from its outline |
+| `engulf` | sinks into the sand |
+| `erode` | is worn away by the wind, which leaves only a part |
 | `evaporate` | evaporates |
 | `explode` | swells and bursts, and shakes the verse |
 | `fade` | fades until it is hardly there |
@@ -178,6 +181,7 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `laugh` | jumps letter by letter |
 | `lift` | rises like a cloth in the wind |
 | `loop` | goes round a full loop |
+| `marble` | turns into marble |
 | `metal` | turns into steel |
 | `mirage` | shimmers in the distance until it is hardly there |
 | `mirror` | sees its own reflection |
@@ -191,12 +195,14 @@ Tags can be added, changed or removed at any time: the next `stills`, `preview` 
 | `race` | beats faster and faster |
 | `reach` | stretches towards something and falls short |
 | `recede` | moves away |
+| `replace` | has its letters replaced by others of new wood, one by one |
 | `resist` | starts to unravel and recovers |
 | `ripple` | ripples like water |
 | `rust` | rusts |
 | `sag` | droops with tiredness |
 | `scan` | is measured by a line of light that leaves a ruler |
 | `scramble` | loses its order until it cannot be read |
+| `sew` | is sewn together along the cut that divides it |
 | `shatter` | breaks into pieces |
 | `shed` | runs away and leaves its empty outline behind |
 | `shine` | is crossed by a gleam |

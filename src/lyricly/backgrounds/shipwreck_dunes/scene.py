@@ -1,0 +1,101 @@
+"""The complete picture: composes the sky, the dunes, the ship, the words and the sandstorm as the camera sees them."""
+
+import numpy as np
+import torch
+
+from ...geometry import frame, TICKS
+from ...render.core import DEVICE, downsample, gaussian_blur
+from ...render.night import blend_colors, NightScene
+from ...render.rig import Rig, wander
+from .composition import HORIZON, title_width, WORDS_END
+from .dunes import Dunes
+from .kernels import load
+from .palette import COLORS, stage
+from .ship import Ship, STEP
+from .storm import Storm
+from .timeline import OVER
+
+SHARPEST = 26.0
+MOUND = 0.55
+
+
+class Scene(NightScene):
+    """The desert at night, with the camera on the sand in front of the ship."""
+
+    HORIZON = HORIZON
+    WORDS_END = WORDS_END
+    TITLE_WIDTH = staticmethod(title_width)
+
+    def __init__(self, project, verses, timeline):
+        super().__init__(project, verses, timeline)
+        loft, raise_ground, self.probe, lighten, skim = load("ground", "loft", "raise", "probe", "lighten", "skim")
+        self.backdrop, self.blend, self.veil = load("scene", "backdrop", "blend", "veil", include=("view", "lettering", "relief", "ship", "dunes"))
+        t = np.arange(self.ticks) / TICKS
+        wind, storm, push = (np.array([self.level(curve, s) for s in t]) for curve in ("wind", "storm", "push"))
+        gust = (0.5 + 0.5 * wander(t, 20, 0.10, 0.42)).clip(0, 1.1)
+        self.speed = wind * (0.78 + 0.52 * gust) * (1 + 0.20 * np.minimum(self.rhythm.kick[: self.ticks], 1.2))
+        self.storm = storm * (0.93 + 0.16 * gust)
+        self.drift = np.cumsum(self.speed) / TICKS
+        self.cloud_drift = 212000 + np.cumsum(16 + 8 * wind) / TICKS
+        self.sway = np.minimum(self.speed / 22, 1.2) * (0.55 + 0.45 * wander(t, 21, 0.25, 0.9))
+        self.rig = Rig(storm, gust, push, self.rhythm)
+        self.dunes = Dunes(raise_ground, lighten, skim, wind, TICKS)
+        self.mounds = ()
+        self.ship = Ship(loft, self.bury, timeline, lambda s: self.level("dune", s), self.rhythm)
+        self.dust = Storm(self.n1, len(self.ship.spouts))
+        self.mounds = [(x, y, z, MOUND * (0.6 + 0.4 * temper)) for (x, y, z), temper in zip(self.ship.spouts.tolist(), self.ship.tempers)]
+        self.samples = 4 if frame.density < 2 else 2
+
+    def ground_state(self, t):
+        """Numbers that shape the ground at an instant."""
+        return self.dunes.state(self.tick(t), self.level("dune", t), OVER, self.mounds)
+
+    def bury(self, points):
+        """Height of the sand over some points at every ``STEP`` seconds, without what the ship itself gathers."""
+        spots = torch.from_numpy(points.astype(np.float32)).contiguous().to(DEVICE)
+        rows = []
+        for t in np.arange(0, self.timeline.duration, STEP):
+            heights = torch.empty(len(spots), device=DEVICE)
+            self.probe.scatter(len(spots), heights, spots, spots, spots, self.ground_state(t), len(spots))
+            rows.append(heights)
+        return torch.stack(rows).cpu().numpy()
+
+    def draw(self, t):
+        n = self.tick(t)
+        camera, storm, drift, speed = self.camera(n), float(self.storm[n]), float(self.drift[n]), float(min(self.speed[n], SHARPEST))
+        hit = min(float(self.rhythm.kick[n]) * 0.40 + float(self.rhythm.snare[n]) * 0.10, 0.7)
+        light = float(self.level("light", t) * (0.94 + 0.06 * float(self.rhythm.vocals[n]) + 0.07 * hit))
+        size = frame.height, frame.width
+        colors = torch.from_numpy(blend_colors(COLORS, stage(self.level("storm", t)))).to(DEVICE)
+        rig = self.rig.at(n, camera.angle)
+        state, pose, planks = self.ground_state(t), self.ship.pose(t, float(self.sway[n])), self.ship.state(t)
+        loose, count = self.ship.loose(t, float(self.speed[n]))
+        ground, lights, crests = self.dunes.survey(self.ship.hull, pose, state)
+        stars = self.sky.stars(t, camera)
+        clouds = self.sky.clouds(n, lambda m: self.level("clouds", m / TICKS), self.cloud_drift, self.angles, camera)
+        trails = self.trails(t, camera, colors[0][:, None, None])
+        shared = torch.empty(4, *size, device=DEVICE)
+        self.backdrop(
+            *size, shared, stars.contiguous(), clouds.contiguous(), camera.height, sum(trails).contiguous() if trails else colors, len(trails), ground, crests, lights, *lights.shape[1:], self.dunes.ripples,
+            self.ship.hull, planks, pose, loose, count, rig, colors, self.n1, self.n3, *size, self.samples, float(t), light, storm, drift,
+        )
+        img, depth = shared[:3], shared[3].contiguous()
+        dust = self.dust.dust(depth, rig, drift, storm)
+        drain = max(0.0, 1 - abs(self.level("dune", t) - OVER - 18) / 14) if self.level("dune", t) > OVER else 0.0
+        behind, front, near = self.dust.grains(t, camera.angle, rig, depth, ground, drift, speed, storm, self.ship.pouring(t, self.level("trickle", t), drain))
+        layers = self.lyrics.draw(t, 0.0)
+        average = shadows = soft = cast = colors
+        average_size, shadow_size, word_rows = (1, 1), (1, 1), 0
+        if layers is not None:
+            word_rows = layers.shape[2]
+            average = gaussian_blur(downsample(img.clamp(max=2.5), 8), 5, 5)
+            shadows = gaussian_blur(downsample(layers[:1, 3], 4), 12, 10)
+            soft = gaussian_blur(layers[:1, 3], 1.3, 1.3)
+            cast = gaussian_blur(downsample(layers[1, :3] * layers[1, 3:], 4), 16, 9)
+            average_size, shadow_size = average.shape[1:], shadows.shape[1:]
+        output = torch.empty(4, *size, device=DEVICE)
+        self.blend(
+            *size, output, shared, dust, *dust.shape[1:], behind, layers if word_rows else colors, word_rows, average, *average_size, shadows, *shadow_size, soft, cast, rig, colors, self.n3, *size, light, storm,
+        )
+        self.veil(*size, output, dust, *dust.shape[1:], front, near, rig, colors, *size, light)
+        return self.black_out(output[:3], t, output[3] if word_rows else None)

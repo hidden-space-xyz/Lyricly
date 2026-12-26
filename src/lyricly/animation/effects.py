@@ -299,6 +299,21 @@ def engrave(p, q, now):
     q["hollow"] = 1 - smoothstep(0.02, 0.32, now.since)
 
 
+@EFFECTS.add(linger=0.5)
+def engulf(p, q, now):
+    """Sink into the sand."""
+    u = smoothstep(-0.20, 0.95, now.after)
+    q["bury"], q["grit"] = u, 1.0
+    q["dy"] += 0.34 * p["x_height"] * u
+    q["rot"] += 3.0 * u
+
+
+@EFFECTS.add(linger=0.4)
+def erode(p, q, now):
+    """Be worn away by the wind, which leaves only a part."""
+    q["dust"] = 0.46 * smoothstep(-0.10, 1.10, now.after)
+
+
 @EFFECTS.add()
 def evaporate(p, q, now):
     """Evaporate."""
@@ -511,6 +526,12 @@ def loop(p, q, now):
 
 
 @EFFECTS.add()
+def marble(p, q, now):
+    """Turn into marble."""
+    q["marble"] = smoothstep(-0.15, 0.40, now.since)
+
+
+@EFFECTS.add()
 def metal(p, q, now):
     """Turn into steel."""
     q["metal"] = smoothstep(-0.20, 0.30, now.since)
@@ -632,6 +653,22 @@ def recede(p, q, now):
     q["alpha"] *= 1 - 0.55 * u
 
 
+@EFFECTS.add(linger=0.4)
+def replace(p, q, now):
+    """Have its letters replaced by others of new wood, one by one."""
+    count = max(1, sum(letter.isalpha() for letter in p["text"]))
+    steps = [min(1.0, max(0.0, (now.since - 0.10 - 0.055 * k) / 0.28)) for k in range(count)]
+    done, begun, new = sum(u >= 1 for u in steps), sum(u > 0 for u in steps), {"tone": "wood"}
+    if done:
+        q["echoes"] += [(0.0, 0.0, 1.0, 1.0, 0.0, {"part": ("inside", 0.0, done / count), **new})]
+    for k in range(done, begun):
+        u, slot = steps[k], ("inside", k / count, (k + 1) / count)
+        q["echoes"] += [(0.0, 0.55 * p["x_height"] * u * u, 1 - u, 1.0, 5.0 * u, {"part": slot})]
+        q["echoes"] += [(0.0, -0.45 * p["x_height"] * (1 - u) ** 2, u, 1.0, 1.5 * (1 - u), {"part": slot, **new})]
+    if begun:
+        q["part"] = "outside", 0.0, begun / count
+
+
 @EFFECTS.add()
 def resist(p, q, now):
     """Start to unravel and recover."""
@@ -669,6 +706,12 @@ def scan(p, q, now):
 def scramble(p, q, now):
     """Lose its order until it cannot be read."""
     q["tiles"] = "scrambled", smoothstep(-0.05, 0.45, now.after)
+
+
+@EFFECTS.add(linger=0.5)
+def sew(p, q, now):
+    """Be sewn together along the cut that divides it."""
+    q["seam"] = smoothstep(-0.12, 0.10, now.since), min(1.0, max(0.0, (now.since - 0.05) / 0.90))
 
 
 @EFFECTS.add()

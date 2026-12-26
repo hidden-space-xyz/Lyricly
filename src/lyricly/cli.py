@@ -41,7 +41,7 @@ def write_script(project, force=False):
         raise LyriclyError(f"{project.script} already exists; use --force to replace it")
     lyrics = project.require(project.lyrics, "new").read_text(encoding="utf-8")
     with np.load(project.require(project.features, "analyze")) as features:
-        text = autoscript.write_script(lyrics, project.read_timing(), features["energy"], features["kick"][:, 0])
+        text = autoscript.write_script(lyrics, project.read_timing(), features["energy"], features["kick"][:, 0], getattr(project.background, "SWAPS", None))
     project.script.write_text(text, encoding="utf-8")
     print(f"script in {project.script}")
 

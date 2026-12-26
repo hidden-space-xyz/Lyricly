@@ -8,12 +8,12 @@ import torch
 from ...geometry import CX, frame, TICKS
 from ...render.core import DEVICE, downsample, gaussian_blur
 from ...render.night import blend_colors, NightScene
+from ...render.rig import Rig, wander
 from ...render.sky import lightning_bolt
 from .blizzard import Blizzard, PLUME_STEP, PLUME_TOP
 from .composition import HORIZON, title_width, WORDS_END
 from .kernels import load
 from .palette import COLORS, stage
-from .rig import Rig, wander
 from .terrain import FIELD_TOP, Terrain, TOP
 from .trees import Trees
 
@@ -44,7 +44,7 @@ class Scene(NightScene):
         self.sway = np.cumsum(0.7 + 0.13 * self.speed) / TICKS
         self.strikes = [self.strike(k, *row, snap="lightning" not in project.events) for k, row in enumerate(timeline.lightning)]
         self.rig = Rig(storm, gust, push, self.rhythm, [strike[0] for strike in self.strikes])
-        self.backdrop, self.blend, self.firs, self.veil = load("scene", "backdrop", "blend", "firs", "veil", PLUME_STEP=PLUME_STEP, PLUME_TOP=PLUME_TOP)
+        self.backdrop, self.blend, self.firs, self.veil = load("scene", "backdrop", "blend", "firs", "veil", include=("view", "lettering"), PLUME_STEP=PLUME_STEP, PLUME_TOP=PLUME_TOP)
 
     def strike(self, k, start, x0, x1, snap):
         """Draw a bolt that falls behind the crest, and move it to the strongest drum hit nearby when ``snap`` is set."""

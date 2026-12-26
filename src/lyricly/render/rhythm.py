@@ -35,3 +35,9 @@ class Rhythm:
         self.jolt = np.maximum(envelope(kick, n, 0.20), 0.6 * envelope(snare, n, 0.16))
         vocals = features["vocals"]
         self.vocals = np.pad(vocals, (0, max(0, n - len(vocals))), mode="edge")
+
+    def strongest(self, t, reach):
+        """Moment of the hardest drum hit within ``reach`` seconds of ``t``, or ``t`` itself when there is none."""
+        first = max(0, round((t - reach) * TICKS))
+        around = self.jolt[first : round((t + reach) * TICKS) + 1]
+        return (first + int(np.argmax(around))) / TICKS - 0.05 if len(around) and around.max() > 0.2 else t

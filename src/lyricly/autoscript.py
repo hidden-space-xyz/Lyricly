@@ -87,8 +87,8 @@ def classify_stanzas(verses, timing, energy, kicks, fps=60):
     return names
 
 
-def write_script(lyrics, timing, energy, kicks):
-    """Return the text of a complete script for the given lyrics.
+def write_script(lyrics, timing, energy, kicks, swaps=None):
+    """Return the text of a complete script for the given lyrics; ``swaps`` changes some transitions for others.
 
     Each section takes turns with its own entrances and exits, which are few so that the lyrics keep one language.
     """
@@ -104,7 +104,8 @@ def write_script(lyrics, timing, energy, kicks):
             lines.append(f"[{name}]")
         section, stanza = name, verse["stanza"]
         style = STYLES[name]
-        fonts, entrances, exits = style["font"], style["in"], style["out"]
+        fonts = style["font"]
+        entrances, exits = ([(swaps or {}).get(option, option) for option in style[way]] for way in ("in", "out"))
         choice = f"@in:{entrances[uses[name] % len(entrances)]} @font:{fonts[k % len(fonts)]} @out:{exits[uses[name] % len(exits)]}"
         lines.append(f"{choice} {_write_rows(words[k])}")
         uses[name] += 1

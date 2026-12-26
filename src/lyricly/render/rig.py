@@ -5,8 +5,8 @@ import math
 import numpy as np
 import torch
 
-from ...geometry import FOCAL, TICKS
-from ...render.core import DEVICE
+from ..geometry import FOCAL, TICKS
+from .core import DEVICE
 
 OVERSCAN = 1.055
 WORDS_DEPTH = 15.0
@@ -32,11 +32,11 @@ def thunder(t, strikes):
 class Rig:
     """Position, turn and zoom of the camera at every sample of the curves.
 
-    The mountains only follow its turns, because they are far away, while the ground, the firs, the words and the
-    flakes also slide when it moves from its place.
+    What is far away only follows its turns, while the ground, the words and what flies in the air also slide when it
+    moves from its place. ``strikes`` are the seconds at which lightning falls.
     """
 
-    def __init__(self, storm, gust, push, rhythm, strikes):
+    def __init__(self, storm, gust, push, rhythm, strikes=()):
         t = np.arange(len(storm)) / TICKS
         kick, jolt = np.minimum(rhythm.kick[: len(t)], 1.2), np.minimum(rhythm.jolt[: len(t)], 1.2)
         calm, fury = np.minimum(storm, 1.2) ** 1.5, np.minimum(storm, 1.2) ** 3

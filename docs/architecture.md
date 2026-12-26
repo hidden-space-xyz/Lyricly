@@ -58,6 +58,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | `word_looks.py` | Deformations, textures and ways of breaking apart, drawn by `kernels/looks.cu` |
 | `lens.py` | Camera shake, heat haze, glow, tone mapping, grain and conversion to the format of the encoder |
 | `rhythm.py` | Drums and voice as curves |
+| `rig.py` | Movement of a camera held by hand: its pulse, the gusts, the drums and the thunder |
 | `sky.py` | Stars, ray-marched clouds, meteors and lightning |
 | `title.py` | The title of the song, written in the sky with the dust of a meteor |
 | `core.py` | Camera, noise, blur and image sampling |
@@ -92,18 +93,26 @@ Each folder of `backgrounds/` is a background, and its name is the value of `bac
 | `terrain.py` | Raises and erodes the mountains and surveys what the camera sees of them, once, when the scene is created |
 | `blizzard.py` | Snow blown off the crests, ray-marched gusts of powder and flakes at every distance |
 | `trees.py` | Firs that bend with the wind |
-| `rig.py` | Movement of the camera: the pulse of the hand, the gusts, the drums and the thunder |
-| `kernels/view.cu` | What the camera sees at each pixel, included in the other kernels |
 
-Both extend `NightTimeline`, which places the title and the shooting stars and tilts the camera, and `NightScene`, which draws them.
+`shipwreck_dunes` also has the five common files, and these:
+
+| File | Contents |
+| --- | --- |
+| `plan.py` | Measures of the ship and of the maps of the ground, for Python and for the kernels |
+| `dunes.py` | How far the dunes have travelled and the maps of the ground, which are drawn again in every frame |
+| `ship.py` | State of every plank: when the storm tears it off and when, while the sand covers it, it is replaced |
+| `storm.py` | Ray-marched dust, grains of sand at every distance and the threads that pour from the ship |
+| `kernels/dunes.cu`, `kernels/ship.cu` | Height of the sand and distance to the wood at any point, included in the other kernels |
+
+All of them extend `NightTimeline`, which places the title and the shooting stars and tilts the camera, and `NightScene`, which draws them.
 
 ### Adding a background
 
 Create a folder in `backgrounds/`; nothing else has to be registered.
 
-1. In `__init__.py`, define `AREA`, the shape that the words fill, and `Timeline`, a subclass of the one in `timeline.py`. Its `MOODS` are the curves that follow the intensity of the song, its `EVENTS` are the one-off events, and `place_events` gives them their automatic moments. `LEADS` says how many seconds before its end a section starts to change into the next one, when it is not the usual time. This file must not import PyTorch.
+1. In `__init__.py`, define `AREA`, the shape that the words fill, and `Timeline`, a subclass of the one in `timeline.py`. Its `MOODS` are the curves that follow the intensity of the song, its `EVENTS` are the one-off events, and `place_events` gives them their automatic moments. `LEADS` says how many seconds before its end a section starts to change into the next one, when it is not the usual time. It can also define `SWAPS`, with the transitions that the automatic script uses here instead of others: over the desert, the words explode into sand and not into sparks. This file must not import PyTorch.
 2. In `scene.py`, define `Scene`, a subclass of the one in `render/scene.py`, with a `draw` method that returns the picture in linear light.
-3. If it has its own kernels, put them in a `kernels` folder with a `load` like the one of the lake. Its `include` compiles other files of the folder before each one.
+3. If it has its own kernels, put them in a `kernels` folder with a `load` like the one of the lake. Its `include` compiles other files before each one, from the folder or from the ones that `render/kernels` shares: `view.cu`, with what a camera held by hand sees at each pixel, `lettering.cu`, which reads the layer of the words, and `relief.cu`, with the noise that shapes the ground.
 4. Describe its curves and events in [configuration.md](configuration.md).
 
 This is a complete background, with the words over a glow that follows the song:

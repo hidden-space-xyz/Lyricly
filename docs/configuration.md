@@ -37,7 +37,7 @@ end = 181.0
 | --- | --- |
 | `title` | Title shown at the beginning and in the metadata of the video; the name of the folder when omitted |
 | `language` | Language code of the lyrics; detected when omitted |
-| `background` | Background of the video: `eclipse_lake`, a total eclipse over a lake, which is the default, or `blizzard_peaks`, a summit in the snow where a blizzard rises |
+| `background` | Background of the video: `eclipse_lake`, a total eclipse over a lake, which is the default, `blizzard_peaks`, a summit in the snow where a blizzard rises, or `shipwreck_dunes`, a wooden ship stranded in the desert that a dune buries and gives back |
 | `linger` | Seconds that the words with an effect can stay after their verse, so that the effect is seen, unless the next verse needs their place; 0 when omitted. Some effects take a little longer by themselves |
 | `calm` | `true` to keep the movement of the words to a minimum: each verse leaves as a whole and the words are written one at a time. `false` when omitted; `lyricly new` sets it to `true` |
 | `vocals.start`, `vocals.end` | Start of the first word and end of the last one, when the analysis gets them wrong. They are applied by `analyze` |
@@ -74,9 +74,25 @@ wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
 | `light` | Brightness of the moon behind the summit | 1 to 0.86 |
 | `push` | How far the camera has moved towards the summit | 0 to 1 |
 
+#### shipwreck_dunes
+
+| Curve | Controls | From soft to very intense |
+| --- | --- | --- |
+| `storm` | Sand in the air and running over the ground, how much of the sky it hides and how much the camera shakes | 0.04 to 1.18 |
+| `wind` | Speed of the wind in metres per second, which carries the sand and pushes the small dunes | 1 to 33 |
+| `clouds` | Cloud cover | 0.24 to 0.56 |
+| `light` | Brightness of the moon | 1 to 0.88 |
+| `push` | How far the camera has moved towards the ship | 0.3 to 1 |
+| `trickle` | Threads of sand that pour from the ship, as in an hourglass | 1 to 0 |
+| `dune` | Metres from the ship to the crest of the great dune: negative before it arrives, 17 when only the tip of the mast is left in sight and more when it goes away | Does not depend on the intensity |
+
+The great dune buries the ship during the longest soft section, or the longest normal one when none is soft, and leaves afterwards. Meanwhile, the small dunes cover and uncover the planks, and each one is replaced by another of new wood while the sand hides it. In the intense sections the storm tears some of them off, on the drum hits. At the end the ship has the same shape and none of its first planks.
+
+The storm waits for the first verse, however long the intro is.
+
 ### Events
 
-The `[events]` table replaces the automatic one-off events. Both backgrounds have `title`, `shooting_stars` and `lightning`; the others are only in `eclipse_lake`. An empty list removes them.
+The `[events]` table replaces the automatic one-off events. All the backgrounds have `title` and `shooting_stars`; `eclipse_lake` and `blizzard_peaks` also have `lightning`, and the others are only in `eclipse_lake`. An empty list removes them.
 
 ```toml
 [events]

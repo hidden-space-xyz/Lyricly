@@ -2,6 +2,9 @@
 #define FROST rgb(0.86f, 1.10f, 1.30f)
 #define STRIKE_INK rgb(1.25f, 0.34f, 0.10f)
 #define WHITE_HOT rgb(3.4f, 2.2f, 1.1f)
+#define SAND_LIT rgb(0.66f, 0.53f, 0.40f)
+#define SAND_SHADE rgb(0.24f, 0.18f, 0.14f)
+#define THREAD rgb(0.92f, 0.60f, 0.30f)
 #define TRAIL 16
 #define CURRENTS 6
 
@@ -299,27 +302,27 @@ LOOK(dust_tint, double amount, Image canvas) {
 }
 
 extern "C" __global__ void blast(
-    float* canvas, const Word* word, Image points, int count, int rows, int columns, double amount, double weight,
+    float* canvas, const Word* word, Image points, int count, int rows, int columns, double amount, double grit, double weight,
     double left, double top, double cosine, double sine, double scale_x, double scale_y
 ) {
     POINT(count)
     const Word p = *word;
-    float x = points[index], y = points[count + index], r1 = points[2 * count + index], r2 = points[3 * count + index], e = sqrtf(p.unit), u = amount;
+    float x = points[index], y = points[count + index], r1 = points[2 * count + index], r2 = points[3 * count + index], e = sqrtf(p.unit), u = amount, wind = (float)grit * e * (150 + 210 * r2);
     float gx = (x - p.width / 2) * (float)scale_x, gy = (y - p.base + p.pivot) * (float)scale_y;
     float chance = wrap(91.7f * r1 + 37.3f * r2), spread = mix(6.28f, 1.3f, smoothstep(0.0f, 0.9f * p.x_height, sqrtf(gx * gx + gy * gy)));
     float angle = atan2f(1.7f * gy, gx) + spread * (chance - 0.5f), reach = e * (12 + 400 * r1 * r1);
     float power = powf(1 - u, 1.6f) * (float)weight * (0.55f + 0.9f * r2) / TRAIL;
     for (int k = 0; k < TRAIL; k++) {
         float v = fmaxf(u - 0.004f * (k + chance), 0.0f), travel = reach * (1 - (1 - v) * (1 - v) * (1 - v));
-        float px = gx + travel * cosf(angle), py = gy + travel * sinf(angle) + 60 * e * v * v;
+        float px = gx + travel * cosf(angle) * (1 - 0.35f * (float)grit) + wind * v * v, py = gy + travel * sinf(angle) * (1 - 0.35f * (float)grit) + 60 * e * v * v;
         splat(canvas, rows, columns, (float)left + px * (float)cosine - py * (float)sine, (float)top + px * (float)sine + py * (float)cosine, &power, 1);
     }
 }
 
-LOOK(blast_tint, double amount, Image canvas) {
+LOOK(blast_tint, double amount, double grit, Image canvas) {
     PATCH
     ink[index] = fmaxf(ink[index] * smoothstep(0.10f, 0.0f, u), fminf(canvas[index], 1.0f));
-    store(color, size, index, mix(pixel(color, size, index), mix(WHITE_HOT, EMBER_GLOW, saturate(1.6f * u)), smoothstep(0.0f, 0.10f, u)));
+    store(color, size, index, mix(pixel(color, size, index), mix(mix(WHITE_HOT, EMBER_GLOW, saturate(1.6f * u)), SAND_LIT, (float)grit), smoothstep(0.0f, 0.10f, u)));
 }
 
 LOOK(stain_finish, double amount, Image halo) {
@@ -445,13 +448,13 @@ LOOK(snow_tint, double amount, Image before) {
     ink[index] = fmaxf(ink[index], cap);
 }
 
-LOOK(bury_tint, double amount) {
+LOOK(bury_tint, double amount, double grit) {
     PATCH
     float s = (x - p.width / 2) / (p.width / 2 + 0.85f * p.x_height), ends = powf(saturate(1 - s * s), 0.8f), rough = 0.13f * p.x_height * sample_noise(n1, x / 760 + p.seed, 0.7f);
     float crest = p.base + 0.30f * p.x_height - ends * u * (0.86f * p.x_height + rough), depth = y - crest;
     float pile = smoothstep(-1.2f, 1.6f, depth) * smoothstep(p.base + 0.38f * p.x_height, p.base - 0.10f * p.x_height, y) * smoothstep(0.0f, 0.35f, u * ends);
     float grain = 0.05f * sample_noise(n3, x / 160, y / 160), a = ink[index] * (1 - pile);
-    Color drift = mix(rgb(0.46f, 0.53f, 0.63f) * (1 + grain), SNOW_SHADE * (0.55f + grain), smoothstep(0.0f, 0.38f * p.x_height, depth));
+    Color drift = mix(mix(rgb(0.46f, 0.53f, 0.63f), SAND_LIT * 0.62f, (float)grit) * (1 + grain), mix(SNOW_SHADE, SAND_SHADE, (float)grit) * (0.55f + grain), smoothstep(0.0f, 0.38f * p.x_height, depth));
     store(color, size, index, mix(pixel(color, size, index), drift, saturate(pile / (pile + a + 1e-4f))));
     ink[index] = a + pile * (1 - a);
 }
@@ -587,6 +590,41 @@ LOOK(part_bend, double amount, double finish, int kind) {
 
 static __device__ __forceinline__ float flourish(const Word& p, float s) {
     return p.base + p.x_height * (0.40f - 0.13f * s + 0.30f * expf(-5.5f * s) * sinf(34 * s + 0.8f) + 0.05f * sinf(5 * s));
+}
+
+LOOK(marble_tint, double amount) {
+    PATCH
+    float k = 1 / (5.5f * p.x_height), wx = x * k + p.seed + 0.10f * sample_noise(n1, x * k * 0.21f, y * k * 0.30f + p.seed), wy = y * k + 0.10f * sample_noise(n1, x * k * 0.27f + 0.5f, y * k * 0.21f);
+    float a = sample_noise(n1, wx * 0.33f, wy * 0.52f + 0.30f * wx), b = sample_noise(n1, wx * 0.80f + 0.4f, wy * 1.10f - 0.5f * wx);
+    float vein = 0.85f * expf(-square(a / 0.055f)) + 0.45f * expf(-square(b / 0.045f)), cloud = 0.05f * a + 0.03f * sample_noise(n3, wx, wy);
+    float v = (y - p.base + p.x_height) / p.x_height, polish = 0.90f + 0.16f * smoothstep(0.9f, -0.3f, v) + 0.35f * expf(-square((wrap(x / (6.0f * p.x_height) - 0.22f * t + 0.15f * v) - 0.5f) / 0.045f));
+    Color stone = mix(rgb(0.93f, 0.94f, 0.96f) * (1 + cloud), rgb(0.27f, 0.30f, 0.36f), saturate(vein)) * polish;
+    store(color, size, index, mix(pixel(color, size, index), stone, u));
+}
+
+static __device__ __forceinline__ float sewn(const Word& p, float x, float u) {
+    float front = u * (p.width + 0.9f * p.x_height) - 0.25f * p.x_height;
+    return smoothstep(front, front - 0.45f * p.x_height, x);
+}
+
+static __device__ __forceinline__ float cloth(const Word& p, float x) { return p.base - 0.50f * p.x_height + 0.03f * p.x_height * sinf(2.1f * x / p.x_height + 6.28f * p.seed) - 0.05f * (x - p.width / 2); }
+
+LOOK(seam_bend, double amount, double progress) {
+    PATCH
+    float line = cloth(p, x), gap = 0.105f * p.x_height * u * (1 - 0.90f * sewn(p, x, progress)), away = fabsf(y - line) - gap;
+    ink[index] *= smoothstep(-0.8f, 0.8f, away);
+    place[size + index] = line + copysignf(fmaxf(away, 0.0f), y - line);
+}
+
+LOOK(seam_tint, double amount, double progress) {
+    PATCH
+    float period = 0.30f * p.x_height, reach = 0.19f * p.x_height, number = floorf(x / period), across = (y - cloth(p, x)) / reach;
+    float lean = 0.30f * p.x_height * (wrap(43.7f * sinf(12.9f * number + 7.1f * p.seed)) - 0.5f) * 0.25f, off = fabsf(x - (number + 0.5f) * period + across * (0.075f * p.x_height + lean)) * 0.94f, wide = 0.030f * p.x_height;
+    float tied = sewn(p, (number + 0.5f) * period, progress) * smoothstep(-0.05f, 0.0f, (number + 0.5f) * period / p.width) * smoothstep(1.02f, 0.98f, (number + 0.5f) * period / p.width);
+    float thread = smoothstep(wide + 0.8f, wide - 0.8f, off) * smoothstep(1.0f, 0.88f, fabsf(across) / fmaxf(tied, 0.02f)) * smoothstep(0.02f, 0.20f, tied) * u;
+    float under = smoothstep(2.6f * wide, wide, off) * smoothstep(1.15f, 0.90f, fabsf(across)) * tied * 0.45f;
+    store(color, size, index, mix(pixel(color, size, index) * (1 - under), THREAD * (0.86f + 0.22f * sinf(across * 9 + off)), thread));
+    ink[index] = fmaxf(ink[index], 0.96f * thread);
 }
 
 LOOK(sign_tint, double amount) {

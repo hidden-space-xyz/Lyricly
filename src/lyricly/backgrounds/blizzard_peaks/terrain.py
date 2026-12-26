@@ -47,7 +47,7 @@ class Terrain:
     """
 
     def __init__(self, n1, n3):
-        rise, light, survey = load("terrain", "rise", "light", "survey", CELL=CELL, NEAR=NEAR, GROUND=GROUND, LONG_FOCAL=LONG_FOCAL, SUMMIT_DISTANCE=SUMMIT_DISTANCE)
+        rise, light, survey = load("terrain", "rise", "light", "survey", include=("view", "relief"), CELL=CELL, NEAR=NEAR, GROUND=GROUND, LONG_FOCAL=LONG_FOCAL, SUMMIT_DISTANCE=SUMMIT_DISTANCE)
         peaks = torch.tensor(PEAKS, device=DEVICE, dtype=torch.float32)
         heights, lights = torch.empty(CELLS, CELLS, device=DEVICE), torch.empty(3, CELLS, CELLS, device=DEVICE)
         rise(CELLS, CELLS, heights, peaks, len(PEAKS), 0, CELLS, CELLS)

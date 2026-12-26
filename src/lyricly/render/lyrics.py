@@ -55,13 +55,14 @@ class Lyrics:
         return [p for v in self.verses for p in v["words"] if p["effect"] == effect]
 
     def tones(self, heat):
-        """Colours of each kind of word."""
+        """Colours of each kind of word, and the ones that an effect can ask for with ``tone``."""
         return {
             "base": color(0.88, 0.85, 0.78),
             "script": color(1.0, 0.86, 0.60),
             "accent": mix(color(1.0, 0.58, 0.22), color(1.1, 0.36, 0.09), heat),
             "shout": mix(color(1.0, 0.93, 0.82), color(1.15, 0.62, 0.30), heat),
             "ice": color(0.42, 0.80, 1.05),
+            "wood": color(1.02, 0.70, 0.40),
         }
 
     def draw(self, t, heat):
@@ -111,6 +112,8 @@ class Lyrics:
                 for ex, ey, ea, *more in q["echoes"]:
                     scale, blur, changes = (*more, *(1.0, 1.2, {})[len(more):])
                     ghost = {**q, "dx": q["dx"] + ex, "dy": q["dy"] + ey, "sx": q["sx"] * scale, "sy": q["sy"] * scale, "blur": q["blur"] + blur, **changes}
+                    if "tone" in changes:
+                        ghost["color"] = tones[changes["tone"]]
                     drawings.append((self.shapes.trace(p, ghost, t), q["alpha"] * ea, q["alpha"] * ea))
                 drawings.append((self.shapes.trace(p, q, t), q["alpha"], min(1.0, q["alpha"] * q["mirror_alpha"])))
                 for drawing, alpha, mirror_alpha in drawings:
