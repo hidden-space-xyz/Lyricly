@@ -103,7 +103,8 @@ static __device__ Color shade_loose(
     for (int k = 1; k <= 3; k++) sum += saturate(timber(hull, planks, ship, q + m * (0.22f * k * k)).gap / (0.22f * k * k)) * (1.0f / k);
     float over = p.y - ground(map, p.x, p.z), low = saturate(over / 0.9f), open = mix(0.15f, 1.0f, saturate(sum / 1.8333f)) * loose_open(loose, loose_count, p, which) * mix(1.0f, 0.55f + 0.45f * saturate(over / 0.25f), saturate(0.6f - n.y));
     float broken = smoothstep(0.30f, 0.0f, fminf(piece[17] > 0.02f ? piece[12] + at.x : 1.0f, piece[18] > 0.02f ? piece[12] - at.x : 1.0f)), dust = 0.62f * (1 - smoothstep(0.0f, 0.22f, over - 0.10f * saturate(n.y) + 0.07f * sample_noise(n3, p.x / 4, p.z / 4))) * (0.45f + 0.55f * saturate(n.y));
-    bool upright = piece[22] > 0;
+    dust += piece[32] * smoothstep(0.50f, 0.86f, n.y + 0.10f * sample_noise(n1, p.x / 3, p.z / 3)) * mix(0.70f, 0.30f, ship[12]);
+    bool upright = piece[22] > 0 && piece[22] < CAPPED;
     Color albedo = paint_wood(n1, n3, saturate(piece[15] + 0.45f * broken), piece[19] + (upright ? at.y : at.x), piece[20] + (upright ? at.x : at.y) + at.z, piece[21], 0.0f);
     return light_wood(air, w, albedo, n, key, open, low, dust);
 }

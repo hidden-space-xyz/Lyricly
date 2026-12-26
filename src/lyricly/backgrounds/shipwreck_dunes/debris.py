@@ -14,6 +14,10 @@ CHUNK = 6
 SUBSTEPS = 8
 STATES, VALUES, SAMPLE, BLOWS = 64, 35, 8, 8
 SPLASH = 1.7
+RECOIL = 0.09
+SHAKEN, KEPT = 1.1, 0.30
+CAPPED = 4
+LOOSE = 33
 COVERED = -0.12
 CRACK = 1.1
 
@@ -26,7 +30,7 @@ class Piece:
     ``hold`` seconds have passed, it has turned ``opened`` radians or they bear ``strength`` times its weight.
     ``kick`` is how fast it opens around them during its first ``push`` seconds, and ``gust`` how much harder the wind
     blows on it at that moment. ``ends`` says how ragged its ends are, and ``grain`` where it is in the drawing of the
-    wood.
+    wood. Its end ``free``, 1 or -1, was bent ``sprung`` metres, and straightens at once.
     """
 
     start: int
@@ -50,6 +54,8 @@ class Piece:
     seed: float
     stormy: bool
     crack: np.ndarray
+    sprung: float = 0.0
+    free: int = 1
 
     def numbers(self):
         """The values that the simulation needs, in the order of ``Body`` in ``debris.cu``."""
@@ -85,8 +91,11 @@ class Debris:
         self.starts = np.array([piece.start for piece in self.pieces])
         self.sizes, self.ends, self.grains = (np.array([getattr(piece, name) for piece in self.pieces]) for name in ("size", "ends", "grain"))
         self.bends, self.kinds, self.openings, self.shades, self.seeds = (np.array([getattr(piece, name) for piece in self.pieces], np.float64) for name in ("bend", "kind", "opening", "shade", "seed"))
+        self.sprung, self.free = (np.array([getattr(piece, name) for piece in self.pieces], np.float64) for name in ("sprung", "free"))
+        self.sprit = next(k for k, piece in enumerate(self.pieces) if piece.kind == 6)
+        self.stay = (ship.land(ship.tip(), self.starts[self.sprit] / TICKS) - self.pieces[self.sprit].center) @ self.pieces[self.sprit].frame.T
         self.blows = blows[blows[..., 0] > 0]
-        self.cracks = [(piece.start / TICKS, *piece.crack, 2.2 if piece.opening else 1.0 if piece.stormy else 0.45) for piece in self.pieces]
+        self.cracks = [(piece.start / TICKS, *piece.crack, 2.2 if 0 < piece.opening < CAPPED else 1.0 if piece.stormy else 0.45) for piece in self.pieces]
         self.cracks += [(float(state[18]), *map(float, state[58:61]), 0.8 if piece.stormy else 0.35) for piece, state in zip(self.pieces, states) if state[18] > 0]
 
     def loose(self, n, t):
@@ -95,15 +104,24 @@ class Debris:
         now = self.samples[n]
         shown = np.flatnonzero((self.starts <= n) & (now[:, 7] > COVERED) & (np.abs(now[:, 0]) < 1.05 * (now[:, 2] + 8) + 9) & (now[:, 2] > -2))
         if not len(shown):
-            return torch.zeros(1, 30, device=DEVICE), 0
+            return torch.zeros(1, LOOSE, device=DEVICE), 0
         now, first, last = now[shown], np.maximum(n - 1, self.starts[shown]), min(n + 1, len(self.samples) - 1)
         before, after, span = self.samples[first, shown], self.samples[last, shown], ((last - first) / TICKS)[:, None]
         speed, spin = (after[:, :3] - before[:, :3]) / np.maximum(span, 1e-3), turning(before[:, 3:7], after[:, 3:7]) / np.maximum(span, 1e-3)
+        age = (n - self.starts[shown]) / TICKS
         tones = np.clip(self.sound(t) + 0.10 * self.shades[shown], 0, 1)
         table = np.column_stack((
             now[:, :3], rows(now[:, 3:7]), self.sizes[shown], tones, self.bends[shown], self.ends[shown], self.grains[shown], self.kinds[shown], self.openings[shown], speed[:, 0], 40 * self.seeds[shown], speed[:, 1:], spin,
+            self.sprung[shown] * np.exp(-age / RECOIL), self.free[shown], KEPT + (1 - KEPT) * np.exp(-age / SHAKEN),
         ))
         return torch.from_numpy(table.astype(np.float32)).to(DEVICE), len(shown)
+
+    def bowsprit(self, n):
+        """Where the end of the stay is tied to the bowsprit once it has broken, or ``None`` while it stands."""
+        if n < self.starts[self.sprit]:
+            return None
+        now = self.samples[min(n, len(self.samples) - 1), self.sprit]
+        return now[:3] + self.stay @ rows(now[None, 3:7]).reshape(3, 3)
 
     def breaks(self, t):
         """Where wood has just cracked: the splinters that jump, their age, the seed of each crack and its strength."""

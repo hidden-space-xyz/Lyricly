@@ -84,7 +84,7 @@ class Scene(NightScene):
         colors = torch.from_numpy(blend_colors(COLORS, stage(self.level("storm", t)))).to(DEVICE)
         rig = self.rig.at(n, camera.angle)
         state, planks = self.dunes.state(n, self.mounds(t)), torch.from_numpy(self.ship.state(t)).to(DEVICE)
-        pose = torch.from_numpy(self.ship.pose(t, float(self.sway[n]), float(self.beat[n]), float(self.speed[n]) / 22, float(self.shiver[n]))).to(DEVICE)
+        pose = torch.from_numpy(self.ship.pose(t, float(self.sway[n]), float(self.beat[n]), float(self.speed[n]) / 22, float(self.shiver[n]), self.debris.bowsprit(n))).to(DEVICE)
         loose, count = self.debris.loose(n, t)
         ground, lights, crests = self.dunes.survey(self.ship.hull, pose, state)
         stars = self.sky.stars(t, camera)

@@ -9,7 +9,7 @@ from ...render.core import DEVICE
 from .plan import MAP_COLUMNS, MAP_ROWS
 from .texture import ripples, speckle
 
-CREEP = 0.036
+CREEP = 0.014
 TALL, YOUNG = 11.5, 0.35
 ENTERS, LEAVES = -78.0, 74.0
 GATHERED = 900.0

@@ -1,5 +1,3 @@
-#define SHELL 0.075f
-#define RIB_GAP 0.62f
 #define PLANK_VALUES 6
 #define DECK_AT (SIDES * STRAKES * PIECES * PLANK_VALUES)
 #define RIBS_AT (DECK_AT + DECK_ROWS * DECK_PIECES * PLANK_VALUES)
@@ -89,7 +87,11 @@ static __device__ __forceinline__ float strand(Image ship, Vec p, Vec from, floa
 static __device__ void rigging(Image ship, Vec p, Wood* wood) {
     float a = p.x, b = p.y, c = p.z, u, tone = ship[12], lean = MAST_A - 0.03f * c, angle = atan2f(b, a - lean);
     nearer(wood, fmaxf(sqrtf(square(a - lean) + b * b) - (0.20f - 0.0125f * c), c - MAST_TOP), tone, c, angle * 0.2f, 6);
-    if (c < 3.3f) return approach(wood, 3.6f - c);
+    float stay = rope(p, vec(MAST_A - 0.10f, 0, MAST_TOP - 0.55f), vec(ship[18], ship[19], ship[20]), ship[21], 0.5f * ship[13]) * 0.8f;
+    if (c < 3.3f) {
+        if (ship[17] < 0.9f) nearer(wood, stay, 0, a, 0, 7);
+        return approach(wood, 3.6f - c);
+    }
     const Vec from = vec(MAST_A - 3.20f, -1.10f, MAST_TOP - 2.05f), to = vec(MAST_A + 2.95f, 0.95f, MAST_TOP - 0.85f);
     float yard = stick(p, from, to, 0, 0, &u) - 0.088f + 0.046f * square(2 * u - 1), at = u * 7 - 0.5f, knot = clamp(floorf(at + 0.5f), 0.0f, 6.0f);
     nearer(wood, yard, tone, u * 6.6f, b, 6);
@@ -102,7 +104,7 @@ static __device__ void rigging(Image ship, Vec p, Wood* wood) {
     else approach(wood, fmaxf(fmaxf(fmaxf(c - MAST_TOP + 0.6f, MAST_TOP - 4.1f - c), fabsf(b) - 1.5f), 0.0f) + 0.25f);
     float side = fabsf(b);
     for (int k = 0; k < 3; k++) nearer(wood, stick(vec(a, side, c), vec(MAST_A - 0.15f, 0.08f, MAST_TOP - 1.7f), vec(MAST_A - 1.35f + 0.80f * k, 3.33f, 3.95f), 0.011f, 0.013f, &u), 0, u, 0, 7);
-    nearer(wood, rope(p, vec(MAST_A - 0.10f, 0, MAST_TOP - 0.55f), vec(ship[18], ship[19], ship[20]), ship[21], 0.5f * ship[13]) * 0.8f, 0, a, 0, 7);
+    nearer(wood, stay, 0, a, 0, 7);
     nearer(wood, rope(p, vec(-0.93f * HALF, 0, sheer(-HALF) + 0.25f), vec(MAST_A - 0.28f, 0, MAST_TOP - 0.8f), 0.55f, 0.7f * ship[13]) * 0.8f, 0, a, 0, 7);
 }
 

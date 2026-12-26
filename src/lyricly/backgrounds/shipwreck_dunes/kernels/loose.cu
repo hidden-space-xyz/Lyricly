@@ -1,4 +1,5 @@
-#define LOOSE_VALUES 30
+#define LOOSE_VALUES 33
+#define CAPPED 4
 #define EXPOSED 0.010f
 
 struct Strike {
@@ -12,10 +13,11 @@ static __device__ __forceinline__ Vec within(Image piece, Vec v) {
 }
 
 static __device__ float chunk(Image piece, Vec p) {
-    float hx = piece[12], hy = piece[13], hz = piece[14], u = p.x / hx, seed = piece[24], z = p.z - piece[16] * (0.3333f - u * u);
+    float hx = piece[12], hy = piece[13], hz = piece[14], u = p.x / hx, seed = piece[24], z = p.z - piece[16] * (0.3333f - u * u) - piece[30] * square(square(saturate(0.5f + 0.5f * u * piece[31])));
     float jagged = 0.5f + 0.30f * sinf(23 * p.y + seed) + 0.20f * sinf(67 * p.y + 2.3f * seed), end = p.x > 0 ? p.x - hx + piece[18] * jagged : -p.x - hx + piece[17] * jagged;
     if (piece[21] == 6) return fmaxf(end, sqrtf(p.y * p.y + z * z) - hy);
     float d = fmaxf(end, fmaxf(fabsf(p.y) - hy, fabsf(z) - hz));
+    if (piece[22] == CAPPED) d = fminf(d, fmaxf(end, fmaxf(fabsf(p.y - hy) - 0.042f, fabsf(z) - 0.115f)));
     if (piece[22] == 1) d = fmaxf(d, -fmaxf(fabsf(fabsf(p.x) - 0.58f) - 0.24f, fabsf(p.y - 0.20f) - 0.22f));
     if (piece[22] == 2) d = fmaxf(d, -fmaxf(fabsf(p.x) - 0.36f, p.y - 0.53f));
     return d;
@@ -27,7 +29,8 @@ static __device__ bool strike(Image piece, Vec o, Vec d, float moment, float lim
     Vec nearest = from + d * middle, turn = vec(piece[27], piece[28], piece[29]) * -moment;
     if (dot(nearest, nearest) > reach * reach || middle * sqrtf(whole) < -reach) return false;
     Vec p = within(piece, from + cross(turn, from)), v = within(piece, d + cross(turn, d));
-    const float sizes[3] = {piece[12], piece[13], (piece[21] == 6 ? piece[13] : piece[14]) + 0.667f * fabsf(piece[16])}, start[3] = {p.x, p.y, p.z}, way[3] = {v.x, v.y, v.z};
+    bool capped = piece[22] == CAPPED;
+    const float sizes[3] = {piece[12], piece[13] + (capped ? 0.042f : 0.0f), (piece[21] == 6 ? piece[13] : capped ? 0.115f : piece[14]) + 0.667f * fabsf(piece[16]) + fabsf(piece[30])}, start[3] = {p.x, p.y, p.z}, way[3] = {v.x, v.y, v.z};
     float enter = 0, leave = limit, length = sqrtf(whole);
     for (int j = 0; j < 3; j++) {
         float inverse = 1 / (fabsf(way[j]) < 1e-6f ? 1e-6f : way[j]), t0 = (-sizes[j] - 0.002f - start[j]) * inverse, t1 = (sizes[j] + 0.002f - start[j]) * inverse;

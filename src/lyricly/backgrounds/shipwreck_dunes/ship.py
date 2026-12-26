@@ -8,9 +8,9 @@ import torch
 from ...easing import mix, smoothstep
 from ...geometry import TICKS
 from ...render.core import DEVICE
-from .debris import Piece
+from .debris import CAPPED, Piece
 from .plan import (
-    axes, BEAM, DECK_DROP, DECK_PIECES, DECK_ROWS, DECK_WIDTH, DEPTH, HALF, HULL_BASE, HULL_COLUMNS, HULL_LEFT, HULL_RISE, HULL_ROWS, HULL_STEP, MAST_A, MAST_TOP, PIECES, PLACE, PLANK, RIBS, SIDES, STRAKES,
+    axes, BEAM, DECK_DROP, DECK_PIECES, DECK_ROWS, DECK_WIDTH, DEPTH, HALF, HULL_BASE, HULL_COLUMNS, HULL_LEFT, HULL_RISE, HULL_ROWS, HULL_STEP, MAST_A, MAST_TOP, PIECES, PLACE, PLANK, RIB_GAP, RIBS, SHELL, SIDES, STRAKES,
 )
 
 NEVER = 1e9
@@ -20,6 +20,8 @@ SOUND, WORN = 0.66, 0.03
 LOST = 0.76
 SNAP = 0.35
 SHAKING = 2.2
+BROKEN_RIBS = 0.55
+WHOLE_RIB = 0.97
 PINE = 420.0
 SPOUTS = ((-6.9, 0.98, 1.03), (-4.7, 0.99, 1.03), (-2.3, 0.80, 0.30), (0.4, 0.80, 0.15), (2.4, 0.99, 1.03), (5.0, 0.80, 0.40), (6.7, 0.99, 1.03), (7.9, 0.99, 1.03), (9.2, 0.99, 1.03), (10.5, 0.98, 1.03))
 A, B, C = np.eye(3)
@@ -60,6 +62,7 @@ class Ship:
         self.lay_planks()
         self.schedule(bury, timeline, rhythm)
         self.pieces = [self.board_piece(k, speed) for k in np.argsort(self.torn) if self.torn[k] < NEVER] + [self.part_piece(name, speed) for name in PARTS]
+        self.pieces += [self.rib_piece(side, k, speed) for side, k in np.argwhere(self.rib_times < NEVER)]
         self.leaks = np.array([self.on_hull(a, height * sheer(a), 0, out) for a, height, out in SPOUTS])
         self.widths = 0.03 + 0.07 * self.random.random(len(SPOUTS))
         self.tempers = self.random.random(len(SPOUTS))
@@ -162,8 +165,25 @@ class Ship:
             if r.random() < SNAP and last - first > 0.7:
                 self.stubs[chosen] = first + r.uniform(0.12, 0.42) if self.free[chosen] < 0 else last - 1 - r.uniform(0.12, 0.42)
         self.parts = {name: on_tick(rhythm.strongest(self.when(part["share"]), 0.5)) for name, part in PARTS.items()}
-        self.rib_times = np.where(r.random((SIDES, RIBS)) < 0.34, [[self.when(share) for share in row] for row in r.uniform(0.45, 1.0, (SIDES, RIBS))], NEVER)
         self.rib_heights = r.uniform(0.45, 0.80, (SIDES, RIBS))
+        self.rib_times = np.array([[self.rib_time(side, k, r.random() < BROKEN_RIBS, r.uniform(0.6, 7.0), timeline.duration) for k in range(RIBS)] for side in range(SIDES)])
+
+    def rib_time(self, side, k, breaks, wait, duration):
+        """When the top of a rib breaks off, which can only be after losing all the planks that were nailed to it."""
+        a = (k - RIBS // 2) * RIB_GAP
+        if not breaks or abs(a) > 0.90 * HALF:
+            return NEVER
+        last = 0.0
+        for strake in range(STRAKES):
+            along = (a + HALF) / PLANK + (0.38 * strake) % 1
+            plank = self.index.get((side, strake, int(along)))
+            if plank is None or self.at_strake(a, strake + 0.5, side)[2] < self.rib_heights[side, k] * sheer(a):
+                continue
+            stub, u = self.stubs[plank], along % 1
+            if self.torn[plank] == NEVER or (stub > 0 and u < stub + 0.05) or (stub < 0 and u > 0.95 + stub):
+                return NEVER
+            last = max(last, self.torn[plank])
+        return on_tick(last + wait) if last + wait < duration - 4 else NEVER
 
     def appeal(self, k):
         """How easily a plank breaks: first the ones that are seen; the lowest ones and what is under the cabin or the hatch, never."""
@@ -214,15 +234,16 @@ class Ship:
         points = self.fit(k)
         deck, turn, wind = part == SIDES, self.axes(t), float(speed[round(t * TICKS)])
         out = C if deck else (1 if part else -1) * B
+        wale = not deck and row == STRAKES - 2
         if not deck:
-            points = points - 0.037 * out
+            points = points - (0.0125 if wale else 0.0375) * out
         along = points[2] - points[0]
         chord = np.linalg.norm(along)
         along /= chord
         wide = self.frames[k][1] - along * (self.frames[k][1] @ along)
         frame = framed(along @ turn, wide @ turn)
         bend = float((points[1] - 0.5 * (points[0] + points[2])) @ turn @ frame[2]) / 0.64
-        size = np.array([0.5 * chord / 0.8, self.sizes[k][1] - 0.008, self.sizes[k][2]])
+        size = np.array([0.5 * chord / 0.8, self.sizes[k][1] - 0.008, 0.0625 if wale else self.sizes[k][2]])
         center = self.place + points[1] @ turn - frame[2] * bend / 3
         held, rise = -self.free[k], (C if stormy else -C) if deck else out
         rate = r.uniform(0.8, 1.2) * (1.6 * (1.2 + 0.055 * wind) if stormy else 0.55)
@@ -235,7 +256,8 @@ class Ship:
         grain = (points[1][0] + (5 if deck else 7) * row, points[1][1] if deck else (row + 0.5) / STRAKES * float(self.table[3, 0, column]))
         return Piece(
             start=round((t + 1e-3) * TICKS), center=center, frame=frame, size=size, density=PINE, bend=bend, pins=[(held * x * size[0], y * size[1]) for x, y in pins], hold=hold, strength=strength, opened=opened,
-            kick=swing(frame, -held * size[0] * frame[0], rise @ turn, rate), push=push, gust=gust, ends=ends, grain=grain, kind=11 if deck else 9 if row == STRAKES - 2 else 1, opening=0, shade=self.planks[k][5] - 0.5, seed=r.random(),
+            kick=swing(frame, -held * size[0] * frame[0], rise @ turn, rate), push=push, gust=gust, ends=ends, grain=grain, kind=11 if deck else 9 if wale else 1, opening=CAPPED if not deck and row == STRAKES - 1 else 0,
+            shade=self.planks[k][5] - 0.5, seed=r.random(), sprung=self.lift(k, t) * math.copysign(1.0, (C if deck else out) @ turn @ frame[2]), free=int(self.free[k]),
             stormy=stormy, crack=points[0 if self.free[k] < 0 else 2] @ turn + self.place,
         )
 
@@ -256,6 +278,33 @@ class Ship:
             shade=0.0, seed=r.random(), stormy=wind > 18, crack=self.place + center @ turn,
         )
 
+    def rib_piece(self, side, k, speed):
+        """The top of a rib when it breaks off."""
+        r, t, a = np.random.default_rng((77, side, k)), self.rib_times[side, k], (k - RIBS // 2) * RIB_GAP
+        turn, wind, points = self.axes(t), float(speed[round(t * TICKS)]), []
+        for u in (0.1, 0.5, 0.9):
+            c = mix(self.rib_heights[side, k], WHOLE_RIB, u) * sheer(a)
+            out = np.array([0.0, 1.0 if side else -1.0, -(self.read(0, a, c + 0.10) - self.read(0, a, c - 0.10)) / 0.20])
+            points.append(self.on_hull(a, c, side) - out / np.linalg.norm(out) * (SHELL + 0.10))
+        points = np.array(points)
+        chord = np.linalg.norm(points[2] - points[0])
+        frame = framed((points[2] - points[0]) @ turn, A @ turn)
+        bend = float((points[1] - 0.5 * (points[0] + points[2])) @ turn @ frame[2]) / 0.64
+        size, stormy = np.array([0.5 * chord / 0.8, 0.072, 0.11]), wind > 18
+        out = A if stormy else (1 if side else -1) * B * r.choice((-1, 1))
+        return Piece(
+            start=round((t + 1e-3) * TICKS), center=self.place + points[1] @ turn - frame[2] * bend / 3, frame=frame, size=size, density=PINE, bend=bend, pins=[(-0.95 * size[0], -0.04), (-0.95 * size[0], 0.04)],
+            hold=r.uniform(0.5, 2.2), strength=25.0, opened=r.uniform(1.1, 2.0), kick=swing(frame, size[0] * frame[0], out @ turn, 0.6 + 0.05 * wind), push=0.25, gust=0.3 * stormy, ends=[0.10, 0.05],
+            grain=(points[1][2] + 3 * (k - RIBS // 2), 0.7 * (k - RIBS // 2)), kind=2, opening=0, shade=0.0, seed=r.random(), stormy=stormy, crack=self.place + points[0] @ turn,
+        )
+
+    def lift(self, k, t):
+        """How far the free end of a plank that is about to break has come off; the ones that snap do not lift."""
+        u = 1 - max(self.torn[k] - t, 0.0) / SHAKING
+        if u <= 0 or self.stubs[k]:
+            return 0.0
+        return u * u * (0.11 + 0.06 * math.sin(t * 37 + k) + 0.04 * math.sin(t * 23 + 2 * k) if self.stormy[k] else 0.07 + 0.008 * math.sin(t * 11 + k))
+
     def state(self, t):
         """The numbers of an instant: how each plank is and how much of each rib stands."""
         planks, waiting = self.planks.copy(), self.torn - t
@@ -269,22 +318,27 @@ class Ship:
         planks[kept, 0], planks[kept, 1] = first[kept], first[kept] + np.abs(self.stubs[kept])
         planks[kept, 5] = 1.0
         for k in np.flatnonzero((waiting > 0) & (waiting < SHAKING)):
-            u = 1 - waiting[k] / SHAKING
-            rattle = 0.11 + 0.06 * math.sin(t * 37 + k) + 0.04 * math.sin(t * 23 + 2 * k) if self.stormy[k] else 0.07 + 0.008 * math.sin(t * 11 + k)
-            planks[k, 4] = self.free[k] * (planks[k, 4] + u * u * rattle)
-        ribs = np.where(t >= self.rib_times, self.rib_heights, 0.97)
+            planks[k, 4] = self.free[k] * (planks[k, 4] + self.lift(k, t))
+        ribs = np.where(t >= self.rib_times, self.rib_heights, WHOLE_RIB)
         return np.concatenate((planks.ravel(), ribs.ravel())).astype(np.float32)
 
     def sound(self, t):
         """How new the wood looks."""
         return mix(SOUND, WORN, smoothstep(0.0, 0.9, self.damage_at(t)))
 
-    def pose(self, t, sway=0.0, beat=0.0, wind=0.0, shiver=0.0):
-        """Numbers that the kernels need: where the ship is, how it is and what the wind does to its ropes."""
+    def tip(self):
+        """Point of the bowsprit where the stay of the mast is tied."""
+        return np.array([HALF + 2.9, 0.0, sheer(HALF) + 0.85])
+
+    def pose(self, t, sway=0.0, beat=0.0, wind=0.0, shiver=0.0, tied=None):
+        """Numbers that the kernels need: where the ship is, how it is and what the wind does to its ropes.
+
+        ``tied`` is where the bowsprit has taken the end of the stay, if it has broken.
+        """
         flags = sum(value for name, value in FLAGS.items() if t < self.parts[name])
-        whole, stream = t < self.parts["sprit"], 0.35 + 0.65 * min(wind, 1.0)
-        fore = (HALF + 2.9, 0.0, sheer(HALF) + 0.85, 0.75) if whole else (MAST_A + 3.4 * stream, -0.7 + 0.5 * sway, MAST_TOP - 0.55 - 4.2 * (1.15 - 0.55 * stream), 0.35)
-        return np.array((*self.place, *self.axes(t, shiver).ravel(), self.sound(t), sway, beat, wind, flags, 1.0 if whole else 0.36, *fore), np.float32)
+        whole, turn = t < self.parts["sprit"], self.axes(t, shiver)
+        fore = (*(self.tip() if tied is None else turn @ (tied - self.place)), mix(0.75, 1.15, smoothstep(0.0, 1.2, t - self.parts["sprit"])))
+        return np.array((*self.place, *turn.ravel(), self.sound(t), sway, beat, wind, flags, 1.0 if whole else 0.36, *fore), np.float32)
 
     def pouring(self, t, trickle):
         """Threads of sand that fall from the ship: where, how many grains of each hundred and how wide."""
