@@ -41,30 +41,6 @@ extern "C" __global__ void march(float* output, Image shape, Image depth, int de
     output[3 * size + index] = near;
 }
 
-extern "C" __global__ void smoke(float* output, Image depth, int depth_rows, int depth_columns, Image map, Image crests, Image n1, Image rig, int rows, int columns, double run_level, double time) {
-    PIXEL(rows, columns)
-    const int steps = 96;
-    float step = (float)W / columns, run = run_level, t = time, total = 0, limit = 1e9f;
-    View at = look(rig, (column + 0.5f) * step, (row + 0.5f) * step);
-    float dx = at.x / FOCAL, dy = at.h / FOCAL, ray = sqrtf(dx * dx + dy * dy + 1);
-    output[index] = 0;
-    if (dy > 0.75f) return;
-    for (int k = 0; k < 4; k++) limit = fminf(limit, depth[min((int)((row + 0.25f + 0.5f * (k >> 1)) * depth_rows / rows), depth_rows - 1) * depth_columns + min((int)((column + 0.25f + 0.5f * (k & 1)) * depth_columns / columns), depth_columns - 1)]);
-    float jitter = chance(column, row, 7);
-    for (int k = 0; k < steps; k++) {
-        float a = 3.0f * powf(92.0f, (k + jitter) / steps);
-        if (a > limit) break;
-        float x = rig[6] + dx * a, y = EYE + rig[7] + dy * a, z = rig[8] + a, skim = read_map(crests, MAP_ROWS / 2, MAP_COLUMNS / 2, x, z), drop = skim - ground(map, x, z), lee = smoothstep(0.03f, 1.1f, drop);
-        if (lee <= 0) continue;
-        float high = 0.24f + 0.17f * drop, over = (y - skim) / high, d = over > 0 ? expf(-over) : expf(1.9f * over);
-        if (d < 0.01f) continue;
-        float curl = 0.55f * sample_noise(n1, (x - 0.7f * run) / 23, z / 14 + 0.06f * t), wave = (y + curl) / 2.4f;
-        float wisp = sample_noise(n1, (x - run) / 46, z / 9 + wave) + 0.85f * sample_noise(n1, (x - 1.15f * run) / 21 + 0.4f, z / 4.1f + 1.9f * wave) + 0.60f * sample_noise(n1, (x - 1.3f * run) / 9, z / 1.9f + 3.7f * wave);
-        total += lee * d * powf(smoothstep(-0.8f, 2.7f, wisp), 1.7f) * a * (4.5218f / steps) * ray * smoothstep(190.0f, 75.0f, a);
-    }
-    output[index] = total;
-}
-
 static __device__ __forceinline__ bool cast(Image rig, float cosine, float sine, Vec p, float* point, float* ahead) {
     Vec at = p + vec(-rig[6], -EYE - rig[7], -rig[8]);
     *ahead = at.z * cosine + at.y * sine;

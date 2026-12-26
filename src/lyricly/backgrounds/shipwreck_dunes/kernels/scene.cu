@@ -23,7 +23,8 @@ struct Air {
 
 static __device__ float travel(Image map, Image crests, Image n1, Vec eye, Vec d, const Weather& w, float jitter, float limit, float* thick) {
     float k = 0.9f, before = k, flat = sqrtf(d.x * d.x + 1), ray = sqrtf(d.x * d.x + d.y * d.y + 1), reach = 0.07f + 0.20f * w.flow + 0.36f * w.storm, was = 30, last = 0;
-    bool dusty = w.flow > 0.02f;
+    float raised = smoothstep(0.55f, 0.95f, w.storm);
+    bool dusty = raised > 0;
     *thick = 0;
     for (int i = 0; i < 280 && k < limit; i++) {
         float x = eye.x + d.x * k, y = eye.y + d.y * k, z = eye.z + k, gap = y - ground(map, x, z);
@@ -46,7 +47,7 @@ static __device__ float travel(Image map, Image crests, Image n1, Vec eye, Vec d
             was = over;
             if (near > 0.002f) {
                 float r = w.run, wisp = sample_noise(n1, (x - r) / 19 + 0.003f * z, z / 6.3f + 0.45f * y) + 0.75f * sample_noise(n1, (x - 1.3f * r) / 7.5f + 0.4f, z / 2.6f + 0.9f * y);
-                *thick += near * 1.7f * powf(smoothstep(-0.9f + 0.4f * (1 - w.storm), 2.1f, wisp), 2.1f) * last * ray;
+                *thick += raised * near * 1.7f * powf(smoothstep(-0.9f + 0.4f * (1 - w.storm), 2.1f, wisp), 2.1f) * last * ray;
             }
         }
         step = fminf(step, limit - k + 0.001f);
@@ -189,6 +190,7 @@ static __device__ Color shade_sand(
     Vec middle = unit(to + view * -1.0f);
     float shine = powf(saturate(dot(n, middle)), 20.0f) * key;
     Color c = albedo * (air.tone * (key * w.light * 0.80f) + air.fill * (0.33f * open * fmaxf(0.0f, dot(n, fill))) + air.ambient * (0.95f * open * (0.5f + 0.5f * n.y)));
+    c = c + albedo * air.tone * (0.085f * steep * w.light * open * saturate(1 - 2 * key));
     c = c + air.tone * (0.050f * shine * w.light * (1 + 0.5f * speck * smoothstep(40.0f, 8.0f, depth)));
     if (pixel < 0.012f && key > 0.05f) {
         float cell = 0.055f * octave(fmaxf(1.0f, 240 * pixel));
@@ -198,7 +200,7 @@ static __device__ Color shade_sand(
         if (chance(i, j, 61) > 0.72f) c = c + air.tone * (0.75f * key * w.light * beat * spot * smoothstep(0.012f, 0.005f, pixel));
     }
     float blur = fmaxf(smoothstep(0.20f, 1.4f, pixel * stretch), 0.85f * smoothstep(26.0f, 80.0f, depth)), thread = mix(snakes(n1, p.x, p.z, w.run), 0.24f, blur);
-    float blown = saturate(w.flow * (0.05f + 1.35f * thread) + 0.55f * w.storm * w.storm * (0.35f + thread)) * mix(0.62f, 0.90f, smoothstep(4.0f, 16.0f, depth)) * (1 - 0.6f * steep);
+    float blown = saturate(w.flow * (0.05f + 1.35f * thread) + 0.55f * w.storm * w.storm * (0.35f + thread)) * mix(0.62f, 0.90f, smoothstep(4.0f, 16.0f, depth)) * (1 - 0.6f * steep) * mix(0.40f, 1.0f, smoothstep(0.45f, 0.90f, w.storm));
     return mix(c, air.powder * (0.95f + 0.70f * thread) + air.tone * rgb(1.0f, 0.86f, 0.70f) * (w.light * (0.060f + 0.290f * key)), blown);
 }
 

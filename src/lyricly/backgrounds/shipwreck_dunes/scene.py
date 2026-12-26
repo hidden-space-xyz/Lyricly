@@ -96,7 +96,7 @@ class Scene(NightScene):
             self.ship.hull, planks, pose, loose, count, rig, colors, self.n1, self.n3, self.moon, len(self.moon), *size, self.samples, float(t), light, storm, drift, flow, run,
         )
         img, depth = shared[:3], shared[3].contiguous()
-        dust = self.dust.dust(t, depth, ground, crests, rig, drift, run, flow, storm)
+        dust = self.dust.dust(depth, rig, drift, storm)
         behind, front, near = self.dust.grains(t, camera.angle, rig, depth, ground, run, pace, flow, speed, storm, self.ship.pouring(t, self.level("trickle", t)), *self.debris.breaks(t), *self.debris.splashes(t))
         layers = self.lyrics.draw(t, 0.0)
         average = shadows = soft = cast = colors

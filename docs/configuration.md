@@ -90,7 +90,7 @@ The ship is sound when the song begins, with its deck, its cabin and the bare ma
 
 Every piece that comes loose moves as a real one would. It opens around its last nails, and its weight and the wind decide the rest: in a storm it is lifted, tumbles, hits the mast or the sand and rolls away, and in the calm it hangs from a nail for a while and falls next to the hull or into the hold. The ribs break too, once they have lost the planks that were nailed to them. None disappears: they stay where they stop until the sand slowly covers them, and move again when they lose their support or a storm is strong enough.
 
-The wind is always seen, even under a clear sky: in the ropes, in the sand that runs over the ground and in the one that smokes off the crests. A great dune crosses the picture behind the ship while the song lasts. It is born low and grows on the way, as fast as the wind that carries its sand.
+The wind is always seen, even under a clear sky: in the ropes and in the sand that runs over the ground. A great dune crosses the picture behind the ship while the song lasts. It is born low and grows on the way, as fast as the wind that carries its sand.
 
 It is a dark night, lit only by an almost full Moon: bluish in the calm and ochre behind the sand of the storms.
 
