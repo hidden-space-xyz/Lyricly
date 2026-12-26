@@ -101,9 +101,10 @@ Each folder of `backgrounds/` is a background, and its name is the value of `bac
 | `plan.py` | Measures of the ship and of the maps of the ground, for Python and for the kernels |
 | `dunes.py` | How far the dunes have travelled and the maps of the ground, which are drawn again in every frame |
 | `texture.py` | Ripples of the sand, simulated once from the grains that the wind lifts and drops, and tone of its grains |
-| `ship.py` | State of every part of the ship: when it breaks, and whether it flies away or falls and stays on the sand |
-| `storm.py` | Ray-marched dust, sand that smokes off the crests, grains at every distance, the threads that pour from the ship and its splinters |
-| `kernels/dunes.cu`, `kernels/ship.cu` | Height of the sand and distance to the wood at any point, included in the other kernels |
+| `ship.py` | State of every part of the ship, when it breaks and how it is at that moment |
+| `debris.py` | What comes loose from the ship: a simulation of rigid bodies with weight, wind, nails and collisions, which runs once for the whole song when the scene is created |
+| `storm.py` | Ray-marched dust, sand that smokes off the crests, grains at every distance, the threads that pour from the ship, its splinters and the sand that every blow throws up |
+| `kernels/dunes.cu`, `kernels/ship.cu`, `kernels/loose.cu` | Height of the sand, distance to the wood at any point and the loose pieces that a ray meets, included in the other kernels |
 
 All of them extend `NightTimeline`, which places the title and the shooting stars and tilts the camera, and `NightScene`, which draws them.
 

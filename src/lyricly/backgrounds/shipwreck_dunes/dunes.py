@@ -26,8 +26,8 @@ class Dunes:
         self.ripples, self.speckle = ripples(), speckle()
         self.light_size = 1024 if frame.density <= 1 else 1536
 
-    def state(self, n, mounds=()):
-        """Numbers that shape the ground.
+    def numbers(self, n, mounds=()):
+        """What shapes the ground at a sample of the curves, as ``sand`` reads it in ``dunes.cu``.
 
         The great dune is born low, crosses the picture behind the ship while the song lasts, as fast as the wind that
         carries its sand, and grows on the way. The more sand has run over the ground, the more of it has gathered
@@ -38,7 +38,11 @@ class Dunes:
         numbers = [float(self.advance[n]), crest, TALL * mix(YOUNG, 1.0, smoothstep(0.0, 0.6, gone)), level, level - 1.0, gathered, float(self.run[n]), 0]
         for mound in mounds:
             numbers += mound
-        return torch.tensor(numbers, device=DEVICE, dtype=torch.float32)
+        return numbers
+
+    def state(self, n, mounds=()):
+        """The same numbers, ready for the kernels."""
+        return torch.tensor(self.numbers(n, mounds), device=DEVICE, dtype=torch.float32)
 
     def survey(self, hull, pose, state):
         """Heights of the ground, light of the moon and of the sky on it, and the air that skims over the crests."""

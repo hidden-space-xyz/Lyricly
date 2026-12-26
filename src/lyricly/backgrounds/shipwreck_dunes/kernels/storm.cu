@@ -155,3 +155,26 @@ extern "C" __global__ void splinters(
     if (hidden(depth, rows, columns, ends[1], ahead - 0.5f)) return;
     streak(canvas + (ahead > WORDS_DEPTH ? 0 : 1) * rows * columns, rows, columns, ends, (1.6f + 5.0f * q[3] * q[3]) * smoothstep(life, 0.6f * life, age) * smoothstep(0.0f, 0.10f, age) * square(24 / ahead) * 0.22f);
 }
+
+extern "C" __global__ void splash(
+    float* canvas, Image seeds, Image blows, int each, int count, Image depth, Image map, int rows, int columns, double speed, double angle_cosine, double angle_sine, Image rig
+) {
+    POINT(count)
+    Image from = blows + 8 * (index / each), q = seeds + 6 * ((index + 1409 * (int)from[5]) % 400000);
+    bool powder = q[0] < 0.55f;
+    float age = from[3], force = from[4], life = powder ? 0.5f + 1.1f * q[3] : 0.25f + 0.6f * q[3], ends[2][2], ahead = 0, a = 6.2831853f * q[1], wide = 0.10f + 0.55f * q[2];
+    if (age > life) return;
+    float out = (powder ? 0.55f : 0.75f) * force * (0.25f + 0.75f * q[4]), rise = (powder ? 0.22f : 0.62f) * force * (0.15f + 0.85f * q[5] * q[5]), drag = powder ? 4.0f : 0.7f, wind = (powder ? 0.55f : 0.30f) * (float)speed;
+    for (int k = 0; k < 2; k++) {
+        float s = fmaxf(age + (k - 0.5f) * 0.012f, 0.0f), gone = (1 - expf(-drag * s)) / drag, carried = s - gone;
+        Vec p = vec(from[0] + wide * cosf(a) + (out * cosf(a) + 0.35f * from[6]) * gone + wind * carried, from[1] + 0.03f + rise * gone - (powder ? 0.12f * s : 4.9f * s * s), from[2] + wide * sinf(a) + (out * sinf(a) + 0.35f * from[7]) * gone - 0.06f * wind * carried);
+        float low = ground(map, p.x, p.z);
+        if (p.y < low) {
+            if (!powder) return;
+            p.y = low + 0.02f;
+        }
+        if (!cast(rig, angle_cosine, angle_sine, p, ends[k], &ahead)) return;
+    }
+    if (hidden(depth, rows, columns, ends[1], ahead - 0.25f)) return;
+    streak(canvas + (ahead > WORDS_DEPTH ? 0 : 1) * rows * columns, rows, columns, ends, (powder ? 0.75f : 1.0f) * (0.4f + q[4]) * smoothstep(life, 0.35f * life, age) * smoothstep(0.0f, 0.04f, age) * fminf(0.4f + 0.35f * force, 1.6f) * square(24 / ahead) * 0.10f);
+}

@@ -36,6 +36,10 @@ class Kernel:
         """Run for every point of a list."""
         self.launch(grid=(-(-count // BLOCK**2), 1, 1), block=(BLOCK**2, 1, 1), args=list(arguments))
 
+    def spread(self, count, *arguments):
+        """Run for a few points that take long and do not go through the same steps, each one on its own."""
+        self.launch(grid=(count, 1, 1), block=(1, 1, 1), args=list(arguments))
+
 
 def _find(name, folder):
     own = folder / f"{name}.cu"

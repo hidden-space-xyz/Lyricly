@@ -1,4 +1,3 @@
-#define LOOSE_VALUES 16
 #define FAR_AWAY 3600.0f
 #define DISC 19.0f
 
@@ -56,79 +55,56 @@ static __device__ float travel(Image map, Image crests, Image n1, Vec eye, Vec d
     return k < limit ? k : limit;
 }
 
-static __device__ bool touch(Image piece, Vec o, Vec d, float* k, Vec* normal, Vec* at) {
-    Vec p = o + vec(piece[0], piece[1], piece[2]) * -1.0f;
-    float from[3], to[3], enter = -1e9f, leave = 1e9f, sign = 1;
-    int face = 0;
-    for (int j = 0; j < 3; j++) {
-        Image axis = piece + 3 + 3 * j;
-        from[j] = dot(p, vec(axis[0], axis[1], axis[2]));
-        to[j] = dot(d, vec(axis[0], axis[1], axis[2]));
-        float inverse = 1 / (fabsf(to[j]) < 1e-6f ? 1e-6f : to[j]), t0 = (-piece[12 + j] - from[j]) * inverse, t1 = (piece[12 + j] - from[j]) * inverse;
-        if (fminf(t0, t1) > enter) {
-            enter = fminf(t0, t1);
-            face = j;
-            sign = to[j] > 0 ? -1 : 1;
-        }
-        leave = fminf(leave, fmaxf(t0, t1));
-    }
-    if (enter > leave || leave < 0 || enter < 0) return false;
-    Image axis = piece + 3 + 3 * face;
-    *k = enter;
-    *normal = vec(axis[0], axis[1], axis[2]) * sign;
-    *at = vec(from[0] + to[0] * enter, from[1] + to[1] * enter, from[2] + to[2] * enter);
-    return true;
-}
-
-static __device__ float loose_shade(Image loose, int count, Vec o, Vec d) {
-    float k;
-    Vec n, at;
-    for (int j = 0; j < count; j++)
-        if (touch(loose + LOOSE_VALUES * j, o, d, &k, &n, &at)) return 0.25f;
-    return 1;
-}
-
 static __device__ Color paint_wood(Image n1, Image n3, float tone, float along, float across, float kind, float seed) {
     float grain = sample_noise(n3, along / 5.2f + 0.37f * kind + seed, across * 1.55f + 0.13f * kind), vein = sample_noise(n3, along / 1.7f + seed, across * 5.5f + 0.2f);
     float split = smoothstep(1.3f, 2.3f, sample_noise(n1, along / 2.6f + 0.21f * kind, across * 9.0f + seed)), patch = sample_noise(n1, along / 9 + seed, across / 3 + 0.5f);
     Color old = mix(rgb(0.150f, 0.128f, 0.110f), rgb(0.255f, 0.232f, 0.208f), saturate(0.45f + 0.30f * patch)), fresh = mix(rgb(0.400f, 0.262f, 0.142f), rgb(0.560f, 0.392f, 0.230f), saturate(0.5f + 0.25f * patch));
     float worn = 1 - tone, level = 1 + (0.10f + 0.10f * worn) * grain + 0.07f * vein - 0.62f * split * (0.25f + 0.75f * worn);
     if (kind == 7) return rgb(0.115f, 0.098f, 0.080f);
-    if (kind == 8 || kind == 10) {
-        float stain = sample_noise(n1, along / 2.1f + 0.3f, across / 2.9f + 0.1f), weave = (1 + 0.05f * vein + 0.10f * patch) * (1 - 0.30f * smoothstep(0.462f, 0.495f, fabsf(wrap(along * 5.5f) - 0.5f))) * (1 - 0.32f * smoothstep(0.2f, 1.7f, stain)) * mix(1.0f, 0.72f, smoothstep(0.55f, 1.0f, across));
-        return (kind == 10 ? rgb(0.27f, 0.070f, 0.050f) : rgb(0.45f, 0.395f, 0.315f)) * weave;
-    }
     if (kind == 9) fresh = rgb(0.58f, 0.545f, 0.475f) * (1 + 0.05f * patch);
     if (kind == 11) fresh = fresh * rgb(0.92f, 0.98f, 1.06f);
     return mix(old, fresh, tone) * clamp(level, 0.12f, 1.6f);
 }
 
-static __device__ Color shade_wood(Image map, Image hull, Image planks, Image ship, Image n1, Image n3, const Air& air, const Weather& w, Vec p, Vec n, Vec q, Vec m, Wood wood, float depth) {
-    const Vec fill = unit(vec(-0.42f, 0.46f, -0.78f));
+static __device__ float moonlight(Image map, Image hull, Image planks, Image ship, Image loose, int loose_count, int except, Vec p, Vec q, Vec to) {
+    float key = ship_shade(hull, planks, ship, q, aboard(ship, to), 0.02f), flat = sqrtf(to.x * to.x + to.z * to.z);
+    if (key > 0) key *= loose_shade(loose, loose_count, p + to * 0.02f, to, except);
+    for (float s = 0.4f; s < 60 && key > 0; s *= 1.28f) key *= smoothstep(-0.06f * s, 0.06f * s, p.y + to.y / flat * s - ground(map, p.x + to.x / flat * s, p.z + to.z / flat * s));
+    return key;
+}
+
+static __device__ Color light_wood(const Air& air, const Weather& w, Color albedo, Vec n, float key, float open, float low, float dust) {
+    Color c = air.tone * (key * w.light * 1.15f) + air.fill * (1.65f * open * (0.18f + 0.82f * fmaxf(0.0f, dot(n, unit(vec(-0.42f, 0.46f, -0.78f)))))) + air.ambient * (2.1f * open * (0.55f + 0.45f * n.y));
+    c = c + (air.tone * (0.050f * w.light) + air.fill * 0.32f) * rgb(1.0f, 0.80f, 0.62f) * (open * saturate(0.5f - 0.5f * n.y) * (0.45f + 0.55f * (1 - low)));
+    return mix(albedo, rgb(0.52f, 0.41f, 0.30f), saturate(dust)) * c;
+}
+
+static __device__ Color shade_wood(
+    Image map, Image hull, Image planks, Image ship, Image loose, int loose_count, Image n1, Image n3, const Air& air, const Weather& w, Vec p, Vec n, Vec q, Vec m, Wood wood
+) {
     Vec to = moon();
-    float facing = dot(n, to), key = 0;
-    if (facing > 0) {
-        key = facing * ship_shade(hull, planks, ship, q + m * 0.035f, aboard(ship, to), 0.02f);
-        float flat = sqrtf(to.x * to.x + to.z * to.z);
-        for (float s = 0.4f; s < 60 && key > 0; s *= 1.28f) key *= smoothstep(-0.06f * s, 0.06f * s, p.y + to.y / flat * s - ground(map, p.x + to.x / flat * s, p.z + to.z / flat * s));
-    }
-    float open = 1, sum = 0;
+    float facing = dot(n, to), key = facing > 0 ? facing * moonlight(map, hull, planks, ship, loose, loose_count, -1, p, q + m * 0.035f, to) : 0, sum = 0;
     for (int k = 1; k <= 4; k++) {
         float s = 0.13f * k * k;
         sum += saturate(timber(hull, planks, ship, q + m * s).gap / s) * (1.0f / k);
     }
-    open = mix(0.10f, 1.0f, saturate(sum / 2.0833f));
-    float over = p.y - ground(map, p.x, p.z), low = saturate(over / 0.9f);
-    Color albedo = paint_wood(n1, n3, wood.tone, wood.along, wood.across, wood.kind, 0.0f);
+    float open = mix(0.10f, 1.0f, saturate(sum / 2.0833f)) * loose_open(loose, loose_count, p, -1), over = p.y - ground(map, p.x, p.z), low = saturate(over / 0.9f);
     float dust = smoothstep(0.50f, 0.86f, n.y + 0.10f * sample_noise(n1, p.x / 3, p.z / 3)) * mix(0.70f, 0.30f, ship[12]) * (wood.kind == 7 ? 0.0f : 1.0f) + 0.55f * (1 - smoothstep(0.0f, 0.35f, over + 0.08f * sample_noise(n3, p.x / 4, p.z / 4)));
-    if (wood.kind == 8 || wood.kind == 10) {
-        float through = fmaxf(0.0f, -facing), shade = through > 0 ? ship_shade(hull, planks, ship, q + m * -0.09f, aboard(ship, to), 0.02f) : 0;
-        key += 0.50f * through * shade;
-        dust = 0;
-    }
-    Color c = air.tone * (key * w.light * 1.15f) + air.fill * (1.65f * open * (0.18f + 0.82f * fmaxf(0.0f, dot(n, fill)))) + air.ambient * (2.1f * open * (0.55f + 0.45f * n.y));
-    c = c + (air.tone * (0.050f * w.light) + air.fill * 0.32f) * rgb(1.0f, 0.80f, 0.62f) * (open * saturate(0.5f - 0.5f * n.y) * (0.45f + 0.55f * (1 - low)));
-    return mix(albedo, rgb(0.52f, 0.41f, 0.30f), saturate(dust)) * c;
+    return light_wood(air, w, paint_wood(n1, n3, wood.tone, wood.along, wood.across, wood.kind, 0.0f), n, key, open, low, dust);
+}
+
+static __device__ Color shade_loose(
+    Image map, Image hull, Image planks, Image ship, Image loose, int loose_count, int which, Image n1, Image n3, const Air& air, const Weather& w, Vec p, Vec at
+) {
+    Image piece = loose + LOOSE_VALUES * which;
+    Vec n = outward(piece, at), to = moon(), q = board(ship, p), m = aboard(ship, n);
+    float light = dot(n, to), key = light > 0 ? light * moonlight(map, hull, planks, ship, loose, loose_count, which, p + n * 0.02f, q + m * 0.05f, to) : 0, sum = 0;
+    for (int k = 1; k <= 3; k++) sum += saturate(timber(hull, planks, ship, q + m * (0.22f * k * k)).gap / (0.22f * k * k)) * (1.0f / k);
+    float over = p.y - ground(map, p.x, p.z), low = saturate(over / 0.9f), open = mix(0.15f, 1.0f, saturate(sum / 1.8333f)) * loose_open(loose, loose_count, p, which) * mix(1.0f, 0.55f + 0.45f * saturate(over / 0.25f), saturate(0.6f - n.y));
+    float broken = smoothstep(0.30f, 0.0f, fminf(piece[17] > 0.02f ? piece[12] + at.x : 1.0f, piece[18] > 0.02f ? piece[12] - at.x : 1.0f)), dust = 0.62f * (1 - smoothstep(0.0f, 0.22f, over - 0.10f * saturate(n.y) + 0.07f * sample_noise(n3, p.x / 4, p.z / 4))) * (0.45f + 0.55f * saturate(n.y));
+    bool upright = piece[22] > 0;
+    Color albedo = paint_wood(n1, n3, saturate(piece[15] + 0.45f * broken), piece[19] + (upright ? at.y : at.x), piece[20] + (upright ? at.x : at.y) + at.z, piece[21], 0.0f);
+    return light_wood(air, w, albedo, n, key, open, low, dust);
 }
 
 static __device__ float snakes(Image n1, float x, float z, float run) {
@@ -194,7 +170,8 @@ static __device__ Color shade_sand(
     if (fabsf(p.x - ship[0]) < 32 && p.z < ship[2] + 9 && p.z > 0) {
         Vec q = board(ship, p + vec(0, 0.03f, 0));
         if (key > 0.004f) key *= ship_shade(hull, planks, ship, q, aboard(ship, to), 0.018f);
-        if (key > 0.004f && loose_count) key *= loose_shade(loose, loose_count, p, to);
+        if (key > 0.004f) key *= loose_shade(loose, loose_count, p, to, -1);
+        open *= loose_open(loose, loose_count, p, -1);
         Vec up = aboard(ship, vec(0, 1, 0));
         if (fabsf(q.x) < 17 && fabsf(q.y) < 6) {
             float shut = 0;
@@ -255,7 +232,7 @@ extern "C" __global__ void backdrop(
         float ray = sqrtf(dot(d, d)), thick = 0, reach;
         Color c = sky;
         bool wooden = false;
-        Vec direction = aboard(ship, straight), found = vec(0, 0, 0);
+        Vec direction = aboard(ship, straight);
         float s = 0.3f, far = 90;
         Wood wood;
         if (enclose(ship, eye_aboard, direction, &s, &far)) {
@@ -268,29 +245,21 @@ extern "C" __global__ void backdrop(
                 s += fmaxf(0.72f * wood.d, 0.004f);
             }
         }
-        float barrier = wooden ? s / ray : FAR_AWAY, hit;
-        Image flying = 0;
-        Vec side, spot, n, mark;
+        float barrier = wooden ? s / ray : FAR_AWAY;
+        int flying = -1;
+        Strike found, first;
         for (int j = 0; j < loose_count; j++) {
-            if (!touch(loose + LOOSE_VALUES * j, eye, d, &hit, &n, &mark) || hit > barrier) continue;
-            if (loose[LOOSE_VALUES * j + 15] > 1.5f) {
-                float half_x = loose[LOOSE_VALUES * j + 12], half_y = loose[LOOSE_VALUES * j + 13], down = 0.5f + 0.5f * mark.y / half_y, beat = 9 * w.time + 2.1f * j;
-                if (fabsf(mark.x - 0.30f * half_x * sinf(5 * down + beat)) > half_x * (0.95f - 0.55f * down * down + 0.10f * sinf(17 * down + j)) * (0.75f + 0.25f * sinf(3 * down + 0.7f * beat))) continue;
-                n = unit(n + vec(0.55f * sinf(6 * down + beat), 0.25f * sinf(4 * down - beat), 0.35f * sinf(5 * down + 1.3f * beat)));
-            }
-            barrier = hit;
-            flying = loose + LOOSE_VALUES * j;
-            side = n;
-            spot = mark;
+            if (!strike(loose + LOOSE_VALUES * j, eye, d, (k + fabsf(jitter)) / samples * EXPOSED - 0.5f * EXPOSED, barrier, &found)) continue;
+            barrier = found.k;
+            first = found;
+            flying = j;
             wooden = true;
         }
         reach = d.y > 0.62f ? barrier : travel(map, crests, n1, eye, d, w, fabsf(jitter), barrier, &thick);
         bool solid = reach < FAR_AWAY;
         wooden = wooden && reach >= barrier;
-        if (wooden && flying) {
-            float key = flying[15] > 1.5f ? 0.75f * fabsf(dot(side, moon())) : fmaxf(0.0f, dot(side, moon()));
-            Color albedo = flying[15] > 1.5f ? rgb(0.45f, 0.395f, 0.315f) : paint_wood(n1, n3, flying[15], spot.x, spot.y + spot.z, 1, 0.3f);
-            c = albedo * (air.tone * (key * w.light * 1.15f) + air.fill * (1.5f * (0.25f + 0.75f * fmaxf(0.0f, dot(side, unit(vec(-0.42f, 0.46f, -0.78f)))))) + air.ambient * 1.9f);
+        if (wooden && flying >= 0) {
+            c = shade_loose(map, hull, planks, ship, loose, loose_count, flying, n1, n3, air, w, eye + d * reach, first.at);
         } else if (wooden) {
             float e = 0.006f + 0.0004f * s;
             Vec q = eye_aboard + direction * s, m = vec(0, 0, 0);
@@ -301,7 +270,7 @@ extern "C" __global__ void backdrop(
             }
             m = unit(m);
             if (dot(m, direction) > 0) m = unit(m + direction * (-1.02f * dot(m, direction)));
-            c = shade_wood(map, hull, planks, ship, n1, n3, air, w, eye + straight * s, unit(ashore(ship, m)), q, m, wood, reach);
+            c = shade_wood(map, hull, planks, ship, loose, loose_count, n1, n3, air, w, eye + straight * s, unit(ashore(ship, m)), q, m, wood);
         }
         if (solid && !wooden) c = shade_sand(map, lights, light_rows, light_columns, ripples, speckle, hull, planks, ship, loose, loose_count, n1, n3, air, w, eye + d * reach, straight, reach);
         if (!solid && d.y < 0) {

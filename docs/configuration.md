@@ -79,16 +79,18 @@ wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
 | Curve | Controls | From soft to very intense |
 | --- | --- | --- |
 | `storm` | Sand in the air and running over the ground, how much of the sky it hides and how much the camera shakes | 0.06 to 1.30 |
-| `wind` | Speed of the wind in metres per second, which carries the sand, pushes the dunes and shakes the sail | 4.5 to 35 |
+| `wind` | Speed of the wind in metres per second, which carries the sand, pushes the dunes and carries off what comes loose from the ship | 4.5 to 35 |
 | `clouds` | Cloud cover | 0.24 to 0.56 |
 | `light` | Brightness of the moon | 1 to 0.88 |
 | `push` | How far the camera has moved towards the ship | 0.3 to 1 |
 | `trickle` | Threads of sand that pour from the ship | 1 to 0 |
 | `damage` | How much of what the ship will lose has already been lost | Does not depend on the intensity: it goes from 0 at the first verse to 1 after the last one |
 
-The ship is sound when the song begins, with its deck, its cabin, two masts and a sail, and `damage` takes it apart plank by plank until its ribs are left. It breaks all along the song and much faster in the intense sections, where the storm tears the planks off on the drum hits and carries them away. In the calmer ones, many just fall and stay on the sand until it covers them. The sail is torn into strips, and some parts have their own moment: the roof of the cabin when `damage` is 0.30, one of the masts at 0.56, the bowsprit at 0.68 and the pennant at 0.80.
+The ship is sound when the song begins, with its deck, its cabin and the bare mast that once carried a sail, and `damage` takes it apart plank by plank until its ribs are left. It breaks all along the song and much faster in the intense sections, where the storm tears the planks off on the drum hits. Some parts have their own moment: the roof of the cabin when `damage` is 0.30, its walls at 0.46, 0.60 and 0.74, the lid of the hatch at 0.52 and the bowsprit at 0.68.
 
-The wind is always seen, even under a clear sky: in the sail, the pennant and the ropes, in the sand that runs over the ground and in the one that smokes off the crests. A great dune crosses the picture behind the ship while the song lasts. It is born low and grows on the way, as fast as the wind that carries its sand.
+Every piece that comes loose moves as a real one would. It opens around its last nails, and its weight and the wind decide the rest: in a storm it is lifted, tumbles, hits the mast or the sand and rolls away, and in the calm it hangs from a nail for a while and falls next to the hull or into the hold. None disappears: they stay where they stop until the sand covers them, and move again when they lose their support or a storm is strong enough.
+
+The wind is always seen, even under a clear sky: in the ropes, in the sand that runs over the ground and in the one that smokes off the crests. A great dune crosses the picture behind the ship while the song lasts. It is born low and grows on the way, as fast as the wind that carries its sand.
 
 The storm waits for the first verse, however long the intro is.
 
