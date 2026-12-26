@@ -41,7 +41,7 @@ extern "C" __global__ void lighten(float* output, Image map, int rows, int colum
     }
     light = saturate(light);
     for (int k = 0; k < 8; k++) {
-        float a = 0.7853982f * (k + chance(column, row, k)), sine = 0;
+        float a = 0.7853982f * (k + 0.37f), sine = 0;
         for (float s = 0.012f * w; s < 0.9f * w; s *= 1.8f) {
             float slope = (ground(map, x + cosf(a) * s, z + sinf(a) * s) - y) / s;
             sine = fmaxf(sine, slope / sqrtf(1 + slope * slope));

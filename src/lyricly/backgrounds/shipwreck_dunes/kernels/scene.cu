@@ -14,7 +14,7 @@ static __device__ __forceinline__ float halo(float r) {
 }
 
 struct Weather {
-    float time, light, storm, drift;
+    float time, light, storm, drift, flow, run;
 };
 
 struct Air {
@@ -22,8 +22,8 @@ struct Air {
 };
 
 static __device__ float travel(Image map, Image crests, Image n1, Vec eye, Vec d, const Weather& w, float jitter, float limit, float* thick) {
-    float k = 0.9f, before = k, flat = sqrtf(d.x * d.x + 1), ray = sqrtf(d.x * d.x + d.y * d.y + 1), reach = 0.09f + 0.55f * w.storm, was = 30, last = 0;
-    bool dusty = w.storm > 0.03f;
+    float k = 0.9f, before = k, flat = sqrtf(d.x * d.x + 1), ray = sqrtf(d.x * d.x + d.y * d.y + 1), reach = 0.07f + 0.20f * w.flow + 0.36f * w.storm, was = 30, last = 0;
+    bool dusty = w.flow > 0.02f;
     *thick = 0;
     for (int i = 0; i < 280 && k < limit; i++) {
         float x = eye.x + d.x * k, y = eye.y + d.y * k, z = eye.z + k, gap = y - ground(map, x, z);
@@ -40,13 +40,13 @@ static __device__ float travel(Image map, Image crests, Image n1, Vec eye, Vec d
         if (closing <= 0 && gap > 12) return limit;
         step = clamp(step, 0.0009f * k + 0.004f, 0.16f * k + 0.4f);
         if (i == 0) step *= 0.4f + 0.6f * jitter;
-        if (dusty && k < 260) {
-            float over = clamp((y - read_map(crests, MAP_ROWS / 2, MAP_COLUMNS / 2, x, z)) / (reach * (1 + 0.012f * k)), 0.0f, 30.0f), change = over - was;
-            float near = fabsf(change) > 0.01f ? (expf(-was) - expf(-over)) / change : expf(-over);
+        if (dusty && k < 140) {
+            float skim = read_map(crests, MAP_ROWS / 2, MAP_COLUMNS / 2, x, z), over = clamp((y - skim) / (reach * (1 + 0.010f * k)), 0.0f, 30.0f), change = over - was;
+            float near = (fabsf(change) > 0.01f ? (expf(-was) - expf(-over)) / change : expf(-over)) * smoothstep(140.0f, 40.0f, k) * smoothstep(1.1f, 0.25f, skim + gap - y) * smoothstep(4.0f, 1.5f, over);
             was = over;
             if (near > 0.002f) {
-                float slide = 1.15f * w.drift, wisp = sample_noise(n1, (x - slide) / 31 + 0.003f * z, z / 7.5f + 0.35f * y) + 0.7f * sample_noise(n1, (x - 1.35f * slide) / 13 + 0.4f, z / 3.1f + 0.8f * y);
-                *thick += near * powf(smoothstep(-0.9f + 0.5f * (1 - w.storm), 2.1f, wisp), 1.5f) * last * ray;
+                float r = w.run, wisp = sample_noise(n1, (x - r) / 19 + 0.003f * z, z / 6.3f + 0.45f * y) + 0.75f * sample_noise(n1, (x - 1.3f * r) / 7.5f + 0.4f, z / 2.6f + 0.9f * y);
+                *thick += near * powf(smoothstep(-0.9f + 0.4f * (1 - w.storm), 2.1f, wisp), 1.5f) * last * ray;
             }
         }
         step = fminf(step, limit - k + 0.001f);
@@ -121,22 +121,63 @@ static __device__ Color shade_wood(Image map, Image hull, Image planks, Image sh
     return albedo * c;
 }
 
+static __device__ float snakes(Image n1, float x, float z, float run) {
+    float bend = sample_noise(n1, (x - 0.8f * run) / 27, z / 19), gust = smoothstep(-1.1f, 1.3f, sample_noise(n1, (x - 0.6f * run) / 85, z / 41 + 0.3f));
+    float a = sample_noise(n1, (x - run) / 62, (z + 1.1f * bend) / 3.4f), b = sample_noise(n1, (x - 1.2f * run) / 31 + 0.4f, (z + 0.7f * bend) / 1.7f + 0.2f);
+    return gust * (0.60f * smoothstep(0.1f, 1.9f, a) + 0.55f * smoothstep(0.2f, 2.0f, b) + 0.25f * expf(-square(a / 0.35f)));
+}
+
+static __device__ __forceinline__ float ripple(Image ripples, float x, float z) { return sample_tile(ripples, RIPPLES, x, z); }
+
+static __device__ __forceinline__ float octave(float x) { return exp2f(floorf(log2f(x) + 0.5f)); }
+
+static __device__ float speckled(Image speckle, float x, float z, float pixel, float stretch) {
+    float level = log2f(fmaxf(pixel, 0.0011f) / 0.0011f), whole = floorf(level), total = 0;
+    for (int k = 0; k < 2; k++) {
+        float size = 0.0013f * exp2f(whole + k) * GRAINS;
+        total += (k ? level - whole : 1 - level + whole) * sample_tile(speckle, GRAINS, x / size + 0.37f * k, z / (size * stretch) + 0.13f * k);
+    }
+    return total;
+}
+
 static __device__ Color shade_sand(
-    Image map, Image lights, int light_rows, int light_columns, Image ripples, Image hull, Image planks, Image ship, Image loose, int loose_count, Image n1, Image n3, const Air& air, const Weather& w, Vec p, Vec view, float depth
+    Image map, Image lights, int light_rows, int light_columns, Image ripples, Image speckle, Image hull, Image planks, Image ship, Image loose, int loose_count, Image n1, Image n3, const Air& air, const Weather& w, Vec p, Vec view, float depth
 ) {
     const Vec fill = unit(vec(-0.55f, 0.50f, -0.67f));
     Vec to = moon();
     float width = p.z + SHIFT, pixel = depth / (FOCAL * DENSITY), ex = fmaxf(0.0016f * width, pixel), ez = fmaxf(0.0045f * width, pixel);
     float gx = (smooth_ground(map, p.x + ex, p.z) - smooth_ground(map, p.x - ex, p.z)) / (2 * ex), gz = (smooth_ground(map, p.x, p.z + ez) - smooth_ground(map, p.x, p.z - ez)) / (2 * ez);
-    float steep = smoothstep(0.40f, 0.55f, sqrtf(gx * gx + gz * gz)), creep = 0.10f * w.drift;
-    float bend = 0.35f * sample_noise(n1, p.x / 37, p.z / 37), strength = (1 - steep) * saturate(0.75f + 0.35f * sample_noise(n1, p.x / 60 + 0.3f, p.z / 45));
-    float sizes[2] = {21.8f, 128.0f}, heights[2] = {0.0046f, 0.022f}, waves[2] = {0.17f, 1.0f};
+    float slope = sqrtf(gx * gx + gz * gz), steep = smoothstep(0.40f, 0.56f, slope), facing_us = -dot(unit(vec(-gx, 1, -gz)), view), stretch = 1 / clamp(facing_us, 0.05f, 1.0f);
+    float flat = sqrtf(view.x * view.x + view.z * view.z), ax = view.x / flat * pixel * stretch, az = view.z / flat * pixel * stretch;
+    float swept = 0.75f + 0.30f * sample_noise(n1, p.x / 55 + 0.3f, p.z / 38), strength = (1 - steep) * saturate(swept), shape = 0;
+    float wx = p.x + 0.9f * sample_noise(n1, p.x / 95, p.z / 61) + 0.5f * p.z * 0.08f, wz = p.z + 0.8f * sample_noise(n1, p.x / 73 + 0.5f, p.z / 73);
+    const float sizes[2] = {11.7f, 86.0f}, heights[2] = {0.0019f, 0.0075f}, lengths[2] = {0.13f, 0.95f};
     for (int k = 0; k < 2; k++) {
-        float shown = strength * smoothstep(0.42f, 0.13f, pixel / waves[k]);
+        float shown = strength * smoothstep(0.42f, 0.15f, pixel / lengths[k]) * (k ? smoothstep(75.0f, 18.0f, depth) : 1.0f);
         if (shown <= 0) continue;
-        float e = 0.12f * waves[k], u = (p.x + bend * waves[k] * 6 - creep * (k ? 0.35f : 1.0f)) / sizes[k], v = p.z / sizes[k], h = e / sizes[k];
-        gx += shown * heights[k] * (sample_noise(ripples, u + h, v) - sample_noise(ripples, u - h, v)) / (2 * e);
-        gz += shown * heights[k] * (sample_noise(ripples, u, v + h) - sample_noise(ripples, u, v - h)) / (2 * e);
+        float e = 0.11f * lengths[k], across = k ? 0.55f : 1.0f, creep = (k ? 0.0016f : 0.0045f) * w.run, sum_x = 0, sum_z = 0, sum = 0;
+        for (int j = 0; j < 4; j++) {
+            float s = (j - 1.5f) / 4, u = (wx + ax * s - creep) / sizes[k], v = (wz + az * s) / sizes[k] * across, h = e / sizes[k];
+            float left = ripple(ripples, u - h, v), right = ripple(ripples, u + h, v);
+            sum_x += right - left;
+            sum_z += ripple(ripples, u, v + h) - ripple(ripples, u, v - h);
+            sum += left + right;
+        }
+        gx += shown * heights[k] * sum_x / (8 * e);
+        gz += shown * heights[k] * sum_z / (8 * e) * across;
+        shape += shown * (k ? 0.35f : 1.0f) * sum / 8;
+    }
+    float slide = 0;
+    if (steep > 0.02f) {
+        float lane = p.z + 0.9f * sample_noise(n1, p.z / 24, p.y / 19), fall = p.y + (0.10f + 0.95f * w.flow) * w.time, e = 0.05f;
+        float running = smoothstep(-0.4f, 1.2f, sample_noise(n1, p.z / 17 + 0.011f * w.time, p.y / 26 + 0.017f * w.time)) * w.flow, sides[2];
+        for (int k = 0; k < 2; k++) {
+            float at = lane + k * e;
+            sides[k] = sample_noise(n1, at / 13, p.y / 60) + 0.35f * sample_noise(n1, at / 4.5f + 0.2f, p.y / 27) + running * (0.9f * sample_noise(n1, at / 6 + 0.4f, fall / 21) + 0.4f * sample_noise(n3, at / 9 + 0.1f, fall / 30));
+        }
+        float here = sides[0], visible = steep * smoothstep(0.45f, 0.10f, pixel * stretch);
+        gz += visible * 0.019f * (sides[1] - sides[0]) / e;
+        slide = visible * here;
     }
     Vec n = unit(vec(-gx, 1, -gz));
     float facing = fmaxf(0.0f, dot(n, to)), key = powf(facing, 0.88f) * read_map(lights, light_rows, light_columns, p.x, p.z), open = read_map(lights + light_rows * light_columns, light_rows, light_columns, p.x, p.z);
@@ -151,29 +192,33 @@ static __device__ Color shade_sand(
             open *= 1 - 0.72f * shut;
         }
     }
-    float speck = sample_noise(n3, p.x / 2.3f, p.z / 2.3f) * smoothstep(0.020f, 0.004f, pixel), stain = sample_noise(n1, p.x / 26 + 0.15f, p.z / 60);
-    Color albedo = mix(rgb(0.52f, 0.425f, 0.340f), rgb(0.42f, 0.330f, 0.252f), saturate(0.35f + 0.22f * stain)) * (1 + 0.07f * speck);
-    Vec half = unit(to + view * -1.0f);
-    float shine = powf(saturate(dot(n, half)), 26.0f) * key;
-    Color c = albedo * (air.tone * (key * w.light * 0.64f) + air.fill * (0.36f * open * fmaxf(0.0f, dot(n, fill))) + air.ambient * (1.05f * open * (0.5f + 0.5f * n.y)));
-    c = c + air.tone * (0.055f * shine * w.light);
-    if (pixel < 0.012f && key > 0.02f) {
-        float cell = 0.035f;
-        int i = (int)floorf(p.x / cell), j = (int)floorf(p.z / cell);
-        float luck = chance(i, j, 61), beat = 0.5f + 0.5f * sinf(w.time * (0.7f + chance(i, j, 62)) + 6.28f * chance(i, j, 63));
-        if (luck > 0.9965f) c = c + air.tone * (1.3f * key * w.light * beat * smoothstep(0.012f, 0.004f, pixel));
+    float speck = speckled(speckle, p.x, p.z, pixel, octave(fminf(stretch, 8.0f))), stain = sample_noise(n1, p.x / 26 + 0.15f, p.z / 60) + 0.5f * sample_noise(n1, p.x / 7.3f, p.z / 11);
+    stain *= smoothstep(260.0f, 50.0f, depth);
+    float grain = mix(0.085f, 0.022f, smoothstep(5.0f, 45.0f, depth)) * smoothstep(160.0f, 60.0f, depth);
+    Color albedo = mix(rgb(0.560f, 0.435f, 0.322f), rgb(0.430f, 0.322f, 0.232f), saturate(0.38f + 0.20f * stain - 0.13f * shape - 0.05f * slide)) * (1 + grain * speck);
+    open *= 1 + 0.10f * clamp(shape, -2.0f, 1.0f);
+    Vec middle = unit(to + view * -1.0f);
+    float shine = powf(saturate(dot(n, middle)), 20.0f) * key;
+    Color c = albedo * (air.tone * (key * w.light * 0.80f) + air.fill * (0.33f * open * fmaxf(0.0f, dot(n, fill))) + air.ambient * (0.95f * open * (0.5f + 0.5f * n.y)));
+    c = c + air.tone * (0.050f * shine * w.light * (1 + 0.5f * speck * smoothstep(40.0f, 8.0f, depth)));
+    if (pixel < 0.012f && key > 0.05f) {
+        float cell = 0.055f * octave(fmaxf(1.0f, 240 * pixel));
+        int i = (int)floorf(p.x / cell), j = (int)floorf(p.z / (cell * 2));
+        float dx = p.x - (i + 0.15f + 0.7f * chance(i, j, 64)) * cell, dz = p.z - (j + 0.15f + 0.7f * chance(i, j, 65)) * cell * 2;
+        float spot = expf(-1.6f * (square(dx / pixel) + square(dz / (pixel * stretch)))), beat = powf(0.5f + 0.5f * sinf(w.time * (0.5f + 0.9f * chance(i, j, 62)) + 6.28f * chance(i, j, 63)), 5.0f);
+        if (chance(i, j, 61) > 0.72f) c = c + air.tone * (0.75f * key * w.light * beat * spot * smoothstep(0.012f, 0.005f, pixel));
     }
-    float slide = 0.95f * w.drift, streak = sample_noise(n1, (p.x - slide) / 34 + 0.004f * p.z, p.z / 5.2f + 0.35f * sample_noise(n1, (p.x - slide) / 90, p.z / 48)) + 0.65f * sample_noise(n3, (p.x - 1.35f * slide) / 24, p.z / 2.7f);
-    float blown = smoothstep(0.0f, 2.3f, streak + 1.7f * w.storm - 1.05f) * saturate(2.4f * w.storm) * mix(0.45f, 0.85f, smoothstep(4.0f, 18.0f, depth));
-    return mix(c, air.powder * (0.95f + 0.20f * streak) + air.tone * (0.05f * w.light * (0.3f + 0.7f * key)), blown);
+    float blur = smoothstep(0.20f, 1.4f, pixel * stretch), thread = mix(snakes(n1, p.x, p.z, w.run), 0.24f, blur);
+    float blown = saturate(w.flow * (0.06f + 1.05f * thread) + 0.55f * w.storm * w.storm * (0.35f + thread)) * mix(0.62f, 0.90f, smoothstep(4.0f, 16.0f, depth)) * (1 - 0.6f * steep);
+    return mix(c, air.powder * (0.95f + 0.55f * thread) + air.tone * rgb(1.0f, 0.86f, 0.70f) * (w.light * (0.040f + 0.170f * key)), blown);
 }
 
 extern "C" __global__ void backdrop(
-    float* output, Image stars, Image clouds, int sky_rows, Image trail, int has_trail, Image map, Image crests, Image lights, int light_rows, int light_columns, Image ripples,
-    Image hull, Image planks, Image ship, Image loose, int loose_count, Image rig, Image palette, Image n1, Image n3, int rows, int columns, int samples, double time, double light_level, double storm_level, double drift
+    float* output, Image stars, Image clouds, int sky_rows, Image trail, int has_trail, Image map, Image crests, Image lights, int light_rows, int light_columns, Image ripples, Image speckle,
+    Image hull, Image planks, Image ship, Image loose, int loose_count, Image rig, Image palette, Image n1, Image n3, int rows, int columns, int samples, double time, double light_level, double storm_level, double drift, double flow, double run
 ) {
     PIXEL(rows, columns)
-    Weather w = {(float)time, (float)light_level, (float)storm_level, (float)drift};
+    Weather w = {(float)time, (float)light_level, (float)storm_level, (float)drift, (float)flow, (float)run};
     Air air = {load(palette), load(palette + 3), load(palette + 6), load(palette + 9), load(palette + 12), load(palette + 15)};
     View at = look(rig, (column + 0.5f) / DENSITY, (row + 0.5f) / DENSITY);
     float h = at.h, mx, my, r = astray(rig, at, &mx, &my), glow = halo(r);
@@ -243,17 +288,17 @@ extern "C" __global__ void backdrop(
             if (dot(m, direction) > 0) m = unit(m + direction * (-1.02f * dot(m, direction)));
             c = shade_wood(map, hull, planks, ship, n1, n3, air, w, eye + straight * s, unit(ashore(ship, m)), q, m, wood, reach);
         }
-        if (solid && !wooden) c = shade_sand(map, lights, light_rows, light_columns, ripples, hull, planks, ship, loose, loose_count, n1, n3, air, w, eye + d * reach, straight, reach);
+        if (solid && !wooden) c = shade_sand(map, lights, light_rows, light_columns, ripples, speckle, hull, planks, ship, loose, loose_count, n1, n3, air, w, eye + d * reach, straight, reach);
         if (!solid && d.y < 0) {
             solid = true;
             c = air.horizon;
         }
         if (solid) {
-            float haze = 1 - expf(-reach * ray * (0.00030f + 0.00075f * w.storm) * (1 + 0.8f * expf(-fmaxf(to.h, 0.0f) / 90)));
+            float haze = 1 - expf(-reach * ray * (0.00030f + 0.00115f * w.storm) * (1 + 0.8f * expf(-fmaxf(to.h, 0.0f) / 90)));
             c = mix(c, air.horizon * 1.02f + air.tone * (0.50f * glow * w.light), haze);
         }
-        float veil = 1 - expf(-thick * (0.030f + 0.30f * w.storm * w.storm));
-        c = c * (1 - veil) + (air.powder * 0.92f + air.tone * (w.light * (0.018f + 0.75f * glow))) * veil;
+        float veil = 1 - expf(-thick * (0.012f + 0.30f * w.flow + 0.34f * w.storm * w.storm));
+        c = c * (1 - veil) + (air.powder * 0.92f + air.tone * (w.light * (0.018f + 0.75f * glow + 0.085f * expf(-r / 1000)))) * veil;
         total = total + c;
         nearest = fminf(nearest, reach);
     }
@@ -270,7 +315,7 @@ extern "C" __global__ void blend(
     View at = look(rig, px, py);
     Color tone = load(palette), powder = load(palette + 15), grain = load(palette + 18), air = sample_image(storm, storm_rows, storm_columns, u * storm_columns, v * storm_rows), white = rgb(1, 1, 1);
     float mx, my, r = astray(rig, at, &mx, &my), glow = halo(r), wide = expf(-r / 560);
-    Color scene = pixel(shared, size, index) * air.b + tone * (air.r * light * (0.012f + 0.85f * glow + 0.060f * (float)storm_level * wide)) + powder * (air.g * (0.66f + 0.75f * wide));
+    Color scene = pixel(shared, size, index) * air.b + tone * (air.r * light * (0.012f + 0.85f * glow + (0.045f + 0.030f * (float)storm_level) * wide)) + powder * (air.g * (0.66f + 0.75f * wide));
     float dust = 1 - expf(-grains[index]), ink = 0;
     scene = scene * (1 - 0.35f * dust) + (grain * 0.20f + tone * (0.8f * glow * light + 0.10f * wide)) * dust;
     if (word_rows) {

@@ -41,6 +41,30 @@ extern "C" __global__ void march(float* output, Image shape, Image depth, int de
     output[3 * size + index] = near;
 }
 
+extern "C" __global__ void smoke(float* output, Image depth, int depth_rows, int depth_columns, Image map, Image crests, Image n1, Image rig, int rows, int columns, double run_level, double time) {
+    PIXEL(rows, columns)
+    const int steps = 84;
+    float step = (float)W / columns, run = run_level, t = time, total = 0, limit = 1e9f;
+    View at = look(rig, (column + 0.5f) * step, (row + 0.5f) * step);
+    float dx = at.x / FOCAL, dy = at.h / FOCAL, ray = sqrtf(dx * dx + dy * dy + 1);
+    output[index] = 0;
+    if (dy > 0.75f) return;
+    for (int k = 0; k < 4; k++) limit = fminf(limit, depth[min((int)((row + 0.25f + 0.5f * (k >> 1)) * depth_rows / rows), depth_rows - 1) * depth_columns + min((int)((column + 0.25f + 0.5f * (k & 1)) * depth_columns / columns), depth_columns - 1)]);
+    float jitter = chance(column, row, 7);
+    for (int k = 0; k < steps; k++) {
+        float a = 3.0f * powf(45.0f, (k + jitter) / steps);
+        if (a > limit) break;
+        float x = rig[6] + dx * a, y = EYE + rig[7] + dy * a, z = rig[8] + a, skim = read_map(crests, MAP_ROWS / 2, MAP_COLUMNS / 2, x, z), drop = skim - ground(map, x, z), lee = smoothstep(0.03f, 1.1f, drop);
+        if (lee <= 0) continue;
+        float high = 0.24f + 0.17f * drop, over = (y - skim) / high, d = over > 0 ? expf(-over) : expf(1.9f * over);
+        if (d < 0.01f) continue;
+        float curl = 0.55f * sample_noise(n1, (x - 0.7f * run) / 23, z / 14 + 0.06f * t), wave = (y + curl) / 2.4f;
+        float wisp = sample_noise(n1, (x - run) / 46, z / 9 + wave) + 0.85f * sample_noise(n1, (x - 1.15f * run) / 21 + 0.4f, z / 4.1f + 1.9f * wave) + 0.60f * sample_noise(n1, (x - 1.3f * run) / 9, z / 1.9f + 3.7f * wave);
+        total += lee * d * powf(smoothstep(-0.8f, 2.7f, wisp), 1.7f) * a * (3.8067f / steps) * ray * smoothstep(135.0f, 50.0f, a);
+    }
+    output[index] = total;
+}
+
 static __device__ __forceinline__ bool cast(Image rig, float cosine, float sine, Vec p, float* point, float* ahead) {
     Vec at = p + vec(-rig[6], -EYE - rig[7], -rig[8]);
     *ahead = at.z * cosine + at.y * sine;
@@ -68,29 +92,29 @@ static __device__ void streak(float* canvas, int rows, int columns, const float 
 }
 
 extern "C" __global__ void grains(
-    float* canvas, Image seeds, Image n1, Image depth, Image map, int first, int count, int rows, int columns, double box, double drift, double speed, double storm_level, double angle_cosine, double angle_sine, double time, Image rig
+    float* canvas, Image seeds, Image n1, Image depth, Image map, int first, int count, int rows, int columns, double box, double drift, double speed, double flow_level, double storm_level, double angle_cosine, double angle_sine, double time, Image rig
 ) {
     POINT(count)
     Image q = seeds + 6 * (first + index);
-    float storm = storm_level, b = box, d = drift, t = time, presence = smoothstep(q[3], q[3] + 0.08f, 1.08f * saturate(1.05f * storm + 0.015f));
+    float storm = storm_level, b = box, d = drift, t = time, flow = flow_level, presence = smoothstep(q[3], q[3] + 0.08f, 1.08f * saturate(fmaxf(1.05f * storm, 0.85f * flow) + 0.01f));
     if (presence <= 0) return;
     float size_x = 2.3f * b, size_y = 1.1f * b, size_z = 1.6f * b, pace = 0.80f + 0.40f * q[5], rate = 0.6f + 0.9f * q[4];
-    float eye_y = EYE + rig[7], wx = q[0] * size_x + pace * d, wz = q[2] * size_z - 0.06f * pace * d, high = powf(q[1], mix(6.0f, 2.3f, saturate(storm))) * size_y;
+    float eye_y = EYE + rig[7], wx = q[0] * size_x + pace * d, wz = q[2] * size_z - 0.06f * pace * d, high = powf(q[1], mix(9.0f, 2.9f, saturate(storm))) * size_y;
     float cx = floorf((wx - rig[6]) / size_x + 0.5f) * size_x, cz = floorf((wz - rig[8]) / size_z + 0.14f) * size_z;
     float ends[2][2], ahead[2], reach = 0, base = ground(map, wx - cx, wz - cz), low = expf(-high / 0.5f);
     for (int k = 0; k < 2; k++) {
         float s = (k - 0.5f) * SHUTTER, a = t + s;
         Vec p = vec(wx - cx + pace * (float)speed * s, 0, wz - cz - 0.06f * pace * (float)speed * s);
         p.x += 0.12f * sinf(a * rate * 2.2f + q[5] * 6.28f);
-        float hop = high * (0.72f + 0.28f * sinf(a * rate * 3.4f + q[0] * 50)) + 0.02f;
-        p.y = mix(base, ground(map, p.x, p.z), low) + hop + storm * 0.35f * fminf(high, 2.0f) * sample_noise(n1, p.x / 60 + 0.05f * a, p.z / 60 + 0.4f);
+        float hop = high * (0.90f + 0.10f * sinf(a * rate * 2.4f + q[0] * 50)) + 0.02f;
+        p.y = mix(base, ground(map, p.x, p.z), low) + hop + storm * 0.20f * fminf(high, 2.0f) * sample_noise(n1, p.x / 60 + 0.05f * a, p.z / 60 + 0.4f);
         if (!cast(rig, angle_cosine, angle_sine, p, ends[k], &ahead[k])) return;
         reach += 0.5f * sqrtf(square(p.x - rig[6]) + square(p.y - eye_y) + square(p.z - rig[8]));
     }
     float away = 0.5f * (ahead[0] + ahead[1]);
     if (hidden(depth, rows, columns, ends[1], away)) return;
     float radius = (0.0009f + 0.0016f * q[4] * q[4]) * rig[0] * FOCAL / away, gust = sample_noise(n1, (wx - cx - 0.6f * d) / 70, (wz - cz) / 34 + 0.37f) + 0.6f * sample_noise(n1, (wx - cx - 0.8f * d) / 27, high / 9 + 0.7f);
-    float power = (1.3f + 8.5f * storm * storm) * fmaxf(radius * radius, 0.10f * radius) * presence * smoothstep(b, 0.70f * b, reach) * smoothstep(1.6f, 4.0f, away) * mix(0.8f, 0.20f + 2.1f * smoothstep(-0.7f, 1.5f, gust), saturate(1.6f * storm));
+    float power = (0.9f + 2.6f * flow + 6.0f * storm * storm) * mix(1.0f, 0.45f, smoothstep(0.8f, 4.0f, high)) * fmaxf(radius * radius, 0.10f * radius) * presence * smoothstep(b, 0.70f * b, reach) * smoothstep(1.6f, 4.0f, away) * mix(0.8f, 0.20f + 2.1f * smoothstep(-0.7f, 1.5f, gust), saturate(1.6f * storm));
     streak(canvas + (radius > 1.3f ? 2 : away > WORDS_DEPTH ? 0 : 1) * rows * columns, rows, columns, ends, power);
 }
 

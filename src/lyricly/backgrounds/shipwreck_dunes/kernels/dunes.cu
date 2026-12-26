@@ -10,6 +10,8 @@ static __device__ __forceinline__ float profile(float p, float brink) {
     return r * r / (r + 0.15f) * 1.15f;
 }
 
+static __device__ __forceinline__ float swell(float p, float lean) { return square(sinf(3.14159265f * powf(p, lean))); }
+
 static __device__ __forceinline__ float merge(float a, float b, float gap) {
     float u = saturate(0.5f + 0.5f * (a - b) / gap);
     return mix(b, a, u) + gap * u * (1 - u);
@@ -36,29 +38,34 @@ static __device__ __forceinline__ float bed(float x, float z) {
     return 0.42f * smoothstep(6.0f, 22.0f, z) * layered(x / 46, z / 40, 221, 2) + 0.05f * waves(x / 7, z / 9, 229).h;
 }
 
-static __device__ float ridges(float x, float z, float advance) {
+static __device__ float ridges(float x, float z, float advance, float gathered) {
     float shown = smoothstep(5.0f, 14.0f, z) * smoothstep(130.0f, 70.0f, z);
     if (shown <= 0) return 0;
     float u = (x - advance + 6.5f * layered(z / 30, x / 70, 301, 2)) / 20, id = floorf(u);
     float size = 0.30f + 1.05f * saturate(0.42f + 0.75f * waves(z / 24 + 17.3f * id, 0.7f * id + 0.5f, 311).h);
-    return shown * size * profile(u - id, 0.78f);
+    return shown * size * mix(0.45f, 1.0f, gathered) * swell(u - id, 1.7f);
 }
 
-static __device__ float barchan(float x, float z, float crest, float tall) {
+static __device__ float barchan(float x, float z, float crest, float tall, float run) {
     const float middle = 37, half = 32, length = 47;
     float w = (z - middle) / half;
     if (fabsf(w) >= 1 || tall <= 0) return 0;
-    float h = tall * powf(1 - w * w, 1.15f), d = x - crest - 15 * w * w - 1.7f * waves(z / 12, 0.02f * crest, 321).h;
+    float h = tall * powf(1 - w * w, 1.15f), d = x - crest - 16 * w * w - 2.3f * waves(z / 14, 0.02f * crest, 321).h - 0.45f * waves(z / 3.7f, 0.05f * crest, 323).h;
     if (d < -length || d > 30) return 0;
     float back = h * square(1 - square((d - 2.2f) / (length + 2.2f))), brink = h * square(1 - square(2.2f / (length + 2.2f)));
-    float lee = brink - SLIP / sqrtf(1 + square(30 * w / half)) * d;
+    float climb = smoothstep(-length, -0.55f * length, d) * smoothstep(-0.5f, -7.0f, d);
+    if (climb > 0) {
+        float u = (x - 0.020f * run + 2.6f * layered(z / 11, x / 24, 341, 2)) / 6.4f, id = floorf(u);
+        back += climb * 0.040f * h * ((0.45f + 0.9f * saturate(0.5f + 0.7f * waves(z / 9 + 5.3f * id, 0.5f, 351).h)) * swell(u - id, 2.1f) - 0.35f);
+    }
+    float lee = brink - SLIP / sqrtf(1 + square(32 * w / half)) * d;
     float r = lee / (0.10f * h + 0.05f);
     lee = r < 1 ? 0.25f * square(fmaxf(r + 1, 0.0f)) * (0.10f * h + 0.05f) : lee;
-    return fminf(back, lee);
+    return fmaxf(fminf(back, lee), 0.0f);
 }
 
 static __device__ float bare(Image state, float x, float z) {
-    float h = merge(ridges(x, z, state[0]), barchan(x, z, state[1], state[2]), 0.25f);
+    float h = merge(ridges(x, z, state[0], state[5]), barchan(x, z, state[1], state[2], state[6]), 0.25f);
     return bed(x, z) + distant(x, z) + h;
 }
 
@@ -68,9 +75,12 @@ static __device__ float sand(Image hull, Image ship, Image state, float x, float
     Vec p = board(ship, vec(x, h, z));
     float top = sheer(p.x), c = clamp(p.z, 0.3f, top), out = (fabsf(p.y) - hull_value(hull, 0, p.x, c)) * hull_value(hull, 1, p.x, c);
     float rim = land(ship, vec(p.x, clamp(p.y, -BEAM, BEAM), top)).y;
-    float inside = smoothstep(0.02f, -0.12f, out), level = state[3] + 0.22f * layered(x / 3.4f, z / 2.6f, 331, 2) + 0.05f * (x - ship[0]);
-        float bank = (0.34f + 0.30f * smoothstep(6.0f, -10.0f, p.x)) * expf(-square(fmaxf(out, 0.0f) / 1.5f)) * smoothstep(rim + 0.4f, rim - 1.2f, h);
-    h += bank;
+    float inside = smoothstep(0.05f, -0.28f, out), level = state[3] + 0.22f * layered(x / 3.4f, z / 2.6f, 331, 2) + 0.05f * (x - ship[0]);
+        float gathered = state[5], exposed = smoothstep(rim + 0.4f, rim - 1.2f, h), beyond = fmaxf(fmaxf(stern(c / top) - p.x, p.x - bow(c / top)), 0.0f), aside = fmaxf(fabsf(p.y) - fmaxf(hull_value(hull, 0, p.x, c), 0.0f), 0.0f), near = sqrtf(aside * aside + beyond * beyond), upwind = smoothstep(4.0f, -11.0f, p.x);
+    h += exposed * (0.20f + gathered * mix(0.25f, 0.62f, upwind)) * expf(-square((near - 0.35f * upwind) / (1.1f + 0.9f * gathered)));
+    h -= exposed * 0.16f * expf(-square((near - 2.9f) / 0.9f)) * (1 - upwind);
+    float past = p.x - 0.86f * HALF, wake = 1.0f + 0.14f * fmaxf(past, 0.0f);
+    h += exposed * gathered * 1.05f * smoothstep(-1.5f, 1.2f, past) * expf(-fmaxf(past, 0.0f) / 6) * expf(-square((p.y - 0.25f * past) / wake));
     for (int k = 0; k < MOUNDS; k++) {
         Image spout = state + 8 + 4 * k;
         float near = spout[3] * smoothstep(0.10f, 0.70f, spout[1] - h) - sqrtf(square(x - spout[0]) + square(z - spout[2]));

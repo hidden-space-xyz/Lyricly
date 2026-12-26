@@ -13,10 +13,12 @@ from .kernels import load
 from .palette import COLORS, stage
 from .ship import Ship, STEP
 from .storm import Storm
+from .texture import GRAINS, RIPPLES
 from .timeline import OVER
 
 SHARPEST = 26.0
 MOUND = 0.55
+PACE = 9.0
 
 
 class Scene(NightScene):
@@ -29,7 +31,7 @@ class Scene(NightScene):
     def __init__(self, project, verses, timeline):
         super().__init__(project, verses, timeline)
         loft, raise_ground, self.probe, lighten, skim = load("ground", "loft", "raise", "probe", "lighten", "skim")
-        self.backdrop, self.blend, self.veil = load("scene", "backdrop", "blend", "veil", include=("view", "lettering", "relief", "ship", "dunes"))
+        self.backdrop, self.blend, self.veil = load("scene", "backdrop", "blend", "veil", include=("view", "lettering", "relief", "ship", "dunes"), RIPPLES=RIPPLES, GRAINS=GRAINS)
         t = np.arange(self.ticks) / TICKS
         wind, storm, push = (np.array([self.level(curve, s) for s in t]) for curve in ("wind", "storm", "push"))
         gust = (0.5 + 0.5 * wander(t, 20, 0.10, 0.42)).clip(0, 1.1)
@@ -39,7 +41,11 @@ class Scene(NightScene):
         self.cloud_drift = 212000 + np.cumsum(16 + 8 * wind) / TICKS
         self.sway = np.minimum(self.speed / 22, 1.2) * (0.55 + 0.45 * wander(t, 21, 0.25, 0.9))
         self.rig = Rig(storm, gust, push, self.rhythm)
-        self.dunes = Dunes(raise_ground, lighten, skim, wind, TICKS)
+        march = np.abs(np.gradient([self.level("dune", s) for s in t])) * TICKS
+        self.flow = np.clip(np.maximum(1.15 * self.storm, 0.85 * np.minimum(march / 0.8, 1.0) * (0.60 + 0.55 * gust)), 0, 1)
+        self.pace = np.maximum(self.speed, 1.5 + PACE * self.flow)
+        self.run = np.cumsum(self.pace) / TICKS
+        self.dunes = Dunes(raise_ground, lighten, skim, wind, self.run, TICKS)
         self.mounds = ()
         self.ship = Ship(loft, self.bury, timeline, lambda s: self.level("dune", s), self.rhythm)
         self.dust = Storm(self.n1, len(self.ship.spouts))
@@ -65,6 +71,7 @@ class Scene(NightScene):
         camera, storm, drift, speed = self.camera(n), float(self.storm[n]), float(self.drift[n]), float(min(self.speed[n], SHARPEST))
         hit = min(float(self.rhythm.kick[n]) * 0.40 + float(self.rhythm.snare[n]) * 0.10, 0.7)
         light = float(self.level("light", t) * (0.94 + 0.06 * float(self.rhythm.vocals[n]) + 0.07 * hit))
+        flow, run, pace = float(self.flow[n]), float(self.run[n]), float(min(self.pace[n], SHARPEST))
         size = frame.height, frame.width
         colors = torch.from_numpy(blend_colors(COLORS, stage(self.level("storm", t)))).to(DEVICE)
         rig = self.rig.at(n, camera.angle)
@@ -76,13 +83,13 @@ class Scene(NightScene):
         trails = self.trails(t, camera, colors[0][:, None, None])
         shared = torch.empty(4, *size, device=DEVICE)
         self.backdrop(
-            *size, shared, stars.contiguous(), clouds.contiguous(), camera.height, sum(trails).contiguous() if trails else colors, len(trails), ground, crests, lights, *lights.shape[1:], self.dunes.ripples,
-            self.ship.hull, planks, pose, loose, count, rig, colors, self.n1, self.n3, *size, self.samples, float(t), light, storm, drift,
+            *size, shared, stars.contiguous(), clouds.contiguous(), camera.height, sum(trails).contiguous() if trails else colors, len(trails), ground, crests, lights, *lights.shape[1:], self.dunes.ripples, self.dunes.speckle,
+            self.ship.hull, planks, pose, loose, count, rig, colors, self.n1, self.n3, *size, self.samples, float(t), light, storm, drift, flow, run,
         )
         img, depth = shared[:3], shared[3].contiguous()
-        dust = self.dust.dust(depth, rig, drift, storm)
+        dust = self.dust.dust(t, depth, ground, crests, rig, drift, run, flow, storm)
         drain = max(0.0, 1 - abs(self.level("dune", t) - OVER - 18) / 14) if self.level("dune", t) > OVER else 0.0
-        behind, front, near = self.dust.grains(t, camera.angle, rig, depth, ground, drift, speed, storm, self.ship.pouring(t, self.level("trickle", t), drain))
+        behind, front, near = self.dust.grains(t, camera.angle, rig, depth, ground, run, pace, flow, speed, storm, self.ship.pouring(t, self.level("trickle", t), drain))
         layers = self.lyrics.draw(t, 0.0)
         average = shadows = soft = cast = colors
         average_size, shadow_size, word_rows = (1, 1), (1, 1), 0

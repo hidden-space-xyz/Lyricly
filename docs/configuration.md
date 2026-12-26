@@ -86,7 +86,7 @@ wind = [[0, 0.6], [60, 2.5], [120, 0.6]]
 | `trickle` | Threads of sand that pour from the ship, as in an hourglass | 1 to 0 |
 | `dune` | Metres from the ship to the crest of the great dune: negative before it arrives, 17 when only the tip of the mast is left in sight and more when it goes away | Does not depend on the intensity |
 
-The great dune buries the ship during the longest soft section, or the longest normal one when none is soft, and leaves afterwards. Meanwhile, the small dunes cover and uncover the planks, and each one is replaced by another of new wood while the sand hides it. In the intense sections the storm tears some of them off, on the drum hits. At the end the ship has the same shape and none of its first planks.
+The great dune is born low, far away, and grows while it travels. It buries the ship during the longest soft section, or the longest normal one when none is soft, and leaves afterwards. The sand runs over the ground whenever it moves, even under a clear sky: it streams up its back, smokes off its crest and slides down its steep side. It waits during the other soft sections before that one, so that the air is still. The sand also gathers little by little against the ship. Meanwhile, the small dunes cover and uncover the planks, and each one is replaced by another of new wood while the sand hides it. In the intense sections the storm tears some of them off, on the drum hits. At the end the ship has the same shape and none of its first planks.
 
 The storm waits for the first verse, however long the intro is.
 

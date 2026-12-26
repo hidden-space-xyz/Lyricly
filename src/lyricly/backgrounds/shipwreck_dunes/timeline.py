@@ -45,7 +45,8 @@ class Timeline(timeline.NightTimeline):
         """Metres from the ship to the crest of the dune, which buries it during the longest soft section.
 
         Without soft sections it does so during the longest of the normal ones or, in the last instance, of all. If it
-        has no time to arrive from far away, it is already near when the song begins.
+        has no time to arrive from far away, it is already near when the song begins. While there is another soft
+        section before, it waits, because the sand only runs when it moves.
         """
         for names in (("SOFT",), ("NORMAL",), ("INTENSE", "VERY INTENSE")):
             chosen = [span for span in spans if span[0] in names]
@@ -54,8 +55,11 @@ class Timeline(timeline.NightTimeline):
         _, start, end = max(chosen, key=lambda span: span[2] - span[1])
         end = min(max(end, start + SHORTEST), duration)
         gone = min(end + 26.0, duration)
+        quiet = [span for span in spans if span[0] == "SOFT" and span[2] < start]
+        waits, leaves = quiet[-1][1:] if quiet else (0.75 * start, 0.75 * start)
+        near = max(NEAR, TOUCHING - PACE * (start - leaves))
         points = [
-            (0.0, max(FAR, TOUCHING - PACE * start)), (0.75 * start, max(NEAR, TOUCHING - 0.25 * PACE * start)), (start, TOUCHING),
+            (0.0, max(FAR, TOUCHING - PACE * start)), (waits, near), (leaves, near + 1.0), (start, TOUCHING),
             (end, OVER), (gone, min(GONE, OVER + PACE * (gone - end))),
         ]
         return [points[0], *(point for before, point in zip(points, points[1:]) if point[0] > before[0] + 0.01)]
