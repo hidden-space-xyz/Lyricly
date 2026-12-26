@@ -99,15 +99,33 @@ static __device__ void rigging(Image ship, Vec p, Wood* wood) {
             float way = (0.5f + 2 * k) / 7;
             nearer(wood, strand(ship, p, from + (to + from * -1.0f) * way, 0.45f + 1.35f * chance(k, 5, 72), 2.1f * k), 0, c, 0, 7);
         }
-    else approach(wood, fmaxf(yard - 0.1f, 0.15f));
+    else approach(wood, fmaxf(fmaxf(fmaxf(c - MAST_TOP + 0.6f, MAST_TOP - 4.1f - c), fabsf(b) - 1.5f), 0.0f) + 0.25f);
     float side = fabsf(b);
     for (int k = 0; k < 3; k++) nearer(wood, stick(vec(a, side, c), vec(MAST_A - 0.15f, 0.08f, MAST_TOP - 1.7f), vec(MAST_A - 1.35f + 0.80f * k, 3.33f, 3.95f), 0.011f, 0.013f, &u), 0, u, 0, 7);
     nearer(wood, rope(p, vec(MAST_A - 0.10f, 0, MAST_TOP - 0.55f), vec(ship[18], ship[19], ship[20]), ship[21], 0.5f * ship[13]) * 0.8f, 0, a, 0, 7);
     nearer(wood, rope(p, vec(-0.93f * HALF, 0, sheer(-HALF) + 0.25f), vec(MAST_A - 0.28f, 0, MAST_TOP - 0.8f), 0.55f, 0.7f * ship[13]) * 0.8f, 0, a, 0, 7);
 }
 
+static __device__ void upper_works(Image ship, Vec p, float top, float level, Wood* wood) {
+    float a = p.x, b = p.y, c = p.z, sound = ship[12], u;
+    cabin(ship, p, level, wood);
+    float w = saturate(c / top), stem = fmaxf(fmaxf(fabsf(a - bow(w) - 0.08f) * 0.86f - 0.15f, fabsf(b) - 0.11f), fmaxf(c - sheer(HALF) - 0.85f, -c - 0.4f));
+    nearer(wood, stem, sound, c, a + b, 5);
+    float post = fmaxf(fmaxf(fabsf(a - stern(w) + 0.08f) - 0.14f, fabsf(b) - 0.10f), fmaxf(c - sheer(-HALF) - 0.35f, -c - 0.4f));
+    nearer(wood, post, sound, c, a + b, 5);
+    float sprit = ship[17];
+    nearer(wood, stick(p, vec(HALF - 2.4f, 0, sheer(HALF) - 0.30f), vec(HALF - 2.4f + 5.9f * sprit, 0, sheer(HALF) - 0.30f + 1.45f * sprit), 0.14f, mix(0.14f, 0.095f, sprit), &u), sound, u * 6, b, 6);
+    rigging(ship, p, wood);
+}
+
 static __device__ Wood timber(Image hull, Image planks, Image ship, Vec p) {
-    float a = p.x, b = p.y, c = p.z, top = sheer(a), sound = ship[12], u;
+    float a = p.x, b = p.y, c = p.z, top = sheer(a), sound = ship[12], level = top - DECK_DROP + 0.05f * (1 - square(b / BEAM)), above = c - top;
+    if (above > CLEAR_OF_HULL) {
+        float past = fmaxf(fabsf(b) - BEAM, 0.0f), low = sqrtf(square(0.96f * above - 0.08f) + past * past);
+        Wood wood = {low, low, sound, 0, 0, 1};
+        upper_works(ship, p, top, level, &wood);
+        return wood;
+    }
     int side = b > 0;
     float broad = hull_value(hull, 0, a, c), scale = hull_value(hull, 1, a, c), girth = hull_value(hull, 2, a, c), length = hull_value(hull, 3, a, c);
     float f = (fabsf(b) - broad) * scale;
@@ -135,7 +153,7 @@ static __device__ Wood timber(Image hull, Image planks, Image ship, Vec p) {
         nearer(&wood, fmaxf(fmaxf(fabsf(c - top + DECK_DROP + 0.14f) - 0.075f, fabsf(deep - 0.27f) - 0.055f), fabsf(a) - 0.88f * HALF), sound, a, c, 3);
     } else approach(&wood, fabsf(deep - 0.05f) - 0.45f);
 
-    float level = top - DECK_DROP + 0.05f * (1 - square(b / BEAM)), over = c - level, room = broad - 0.09f;
+    float over = c - level, room = broad - 0.09f;
     if (fabsf(over) < 0.7f) {
         float beam_at = clamp(floorf(a / (3 * RIB_GAP) + 0.5f), -5.0f, 5.0f) * 3 * RIB_GAP;
         nearer(&wood, fmaxf(fmaxf(fabsf(a - beam_at - 0.14f) - 0.085f, fabsf(over + 0.13f) - 0.095f), fabsf(b) - room), sound, b, a, 4);
@@ -150,15 +168,7 @@ static __device__ Wood timber(Image hull, Image planks, Image ship, Vec p) {
         nearer(&wood, fmaxf(fmaxf(curb, -curb - 0.09f), fabsf(over - 0.14f) - 0.14f), sound, a, b, 1);
         if ((int)ship[16] & 16) nearer(&wood, fmaxf(curb, fabsf(over - 0.325f) - 0.04f), sound, a, b, 1);
     } else approach(&wood, fabsf(over) - 0.45f);
-    cabin(ship, p, level, &wood);
-
-    float w = saturate(c / top), stem = fmaxf(fmaxf(fabsf(a - bow(w) - 0.08f) * 0.86f - 0.15f, fabsf(b) - 0.11f), fmaxf(c - sheer(HALF) - 0.85f, -c - 0.4f));
-    nearer(&wood, stem, sound, c, a + b, 5);
-    float post = fmaxf(fmaxf(fabsf(a - stern(w) + 0.08f) - 0.14f, fabsf(b) - 0.10f), fmaxf(c - sheer(-HALF) - 0.35f, -c - 0.4f));
-    nearer(&wood, post, sound, c, a + b, 5);
-    float sprit = ship[17];
-    nearer(&wood, stick(p, vec(HALF - 2.4f, 0, sheer(HALF) - 0.30f), vec(HALF - 2.4f + 5.9f * sprit, 0, sheer(HALF) - 0.30f + 1.45f * sprit), 0.14f, mix(0.14f, 0.095f, sprit), &u), sound, u * 6, b, 6);
-    rigging(ship, p, &wood);
+    upper_works(ship, p, top, level, &wood);
     return wood;
 }
 

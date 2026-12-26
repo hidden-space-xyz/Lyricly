@@ -200,6 +200,11 @@ static __device__ Color shade_sand(
     return mix(c, air.powder * (0.95f + 0.70f * thread) + air.tone * rgb(1.0f, 0.86f, 0.70f) * (w.light * (0.060f + 0.290f * key)), blown);
 }
 
+static __device__ __forceinline__ bool alike(Color a, Color b) {
+    float gap = fmaxf(fabsf(a.r - b.r), fmaxf(fabsf(a.g - b.g), fabsf(a.b - b.b)));
+    return gap < 0.004f + 0.10f * fminf(a.g, b.g);
+}
+
 extern "C" __global__ void backdrop(
     float* output, Image stars, Image clouds, int sky_rows, Image trail, int has_trail, Image map, Image crests, Image lights, int light_rows, int light_columns, Image ripples, Image speckle,
     Image hull, Image planks, Image ship, Image loose, int loose_count, Image rig, Image palette, Image n1, Image n3, int rows, int columns, int samples, double time, double light_level, double storm_level, double drift, double flow, double run
@@ -223,10 +228,14 @@ extern "C" __global__ void backdrop(
         sky = sky + air.tone * ((glow * 0.62f * mix(0.60f, 1.0f, cloud.b) + 1.25f * disc * mix(0.12f, 1.0f, cloud.b)) * w.light);
     }
     Vec eye = vec(rig[6], EYE + rig[7], rig[8]), eye_aboard = board(ship, eye);
-    float seed = sinf(column * 12.9898f + row * 78.233f) * 43758.5453f, jitter = seed - truncf(seed), nearest = FAR_AWAY;
-    Color total = rgb(0, 0, 0);
-    for (int k = 0; k < samples; k++) {
-        float right = 0.25f + 0.5f * (k & 1), down = samples == 4 ? 0.25f + 0.5f * (k >> 1) : right;
+    float jitter = chance(column, row, 11), nearest = FAR_AWAY, touched[2] = {0, 0}, reached[2] = {0, 0};
+    Color total = rgb(0, 0, 0), seen[2];
+    int taken = 0;
+    bool edge = false;
+    for (int j = 0; j < samples; j++) {
+        if (j == 2 && !edge && touched[0] == touched[1] && fabsf(reached[0] - reached[1]) < 0.06f * reached[0] && alike(seen[0], seen[1])) break;
+        int k = samples == 4 ? (j * 3) & 3 : j;
+        float right = 0.25f + 0.5f * (k & 1), down = samples == 4 ? 0.25f + 0.5f * (k >> 1) : right, closest = 1;
         View to = look(rig, (column + right) / DENSITY, (row + down) / DENSITY);
         Vec d = vec(to.x / FOCAL, to.h / FOCAL, 1), straight = unit(d);
         float ray = sqrtf(dot(d, d)), thick = 0, reach;
@@ -236,12 +245,13 @@ extern "C" __global__ void backdrop(
         float s = 0.3f, far = 90;
         Wood wood;
         if (enclose(ship, eye_aboard, direction, &s, &far)) {
-            for (int j = 0; j < 130 && s < far; j++) {
+            for (int m = 0; m < 130 && s < far; m++) {
                 wood = timber(hull, planks, ship, eye_aboard + direction * s);
                 if (wood.d < 0.0025f + 0.00022f * s) {
                     wooden = true;
                     break;
                 }
+                closest = fminf(closest, wood.d / s);
                 s += fmaxf(0.72f * wood.d, 0.004f);
             }
         }
@@ -249,13 +259,13 @@ extern "C" __global__ void backdrop(
         int flying = -1;
         Strike found, first;
         for (int j = 0; j < loose_count; j++) {
-            if (!strike(loose + LOOSE_VALUES * j, eye, d, (k + fabsf(jitter)) / samples * EXPOSED - 0.5f * EXPOSED, barrier, &found)) continue;
+            if (!strike(loose + LOOSE_VALUES * j, eye, d, (k + jitter) / samples * EXPOSED - 0.5f * EXPOSED, barrier, &found)) continue;
             barrier = found.k;
             first = found;
             flying = j;
             wooden = true;
         }
-        reach = d.y > 0.62f ? barrier : travel(map, crests, n1, eye, d, w, fabsf(jitter), barrier, &thick);
+        reach = d.y > 0.62f ? barrier : travel(map, crests, n1, eye, d, w, jitter, barrier, &thick);
         bool solid = reach < FAR_AWAY;
         wooden = wooden && reach >= barrier;
         if (wooden && flying >= 0) {
@@ -285,8 +295,15 @@ extern "C" __global__ void backdrop(
         c = c * (1 - veil) + (air.powder * 0.92f + air.tone * (w.light * (0.018f + 0.75f * glow + 0.085f * expf(-r / 1000)))) * veil;
         total = total + c;
         nearest = fminf(nearest, reach);
+        taken++;
+        edge = edge || (wooden && flying >= 0) || (!wooden && closest < 0.9f / (FOCAL * DENSITY));
+        if (j < 2) {
+            seen[j] = c;
+            reached[j] = reach;
+            touched[j] = wooden ? 2 + wood.kind : solid;
+        }
     }
-    store(output, size, index, total * (1.0f / samples));
+    store(output, size, index, total * (1.0f / taken));
     output[3 * size + index] = nearest;
 }
 

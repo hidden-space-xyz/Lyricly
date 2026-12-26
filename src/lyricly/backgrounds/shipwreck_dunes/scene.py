@@ -20,6 +20,7 @@ SHARPEST = 26.0
 MOUND = 0.32
 PACE = 9.0
 BREEZE = 0.56
+CLEAR_OF_HULL = 0.7
 
 
 class Scene(NightScene):
@@ -32,7 +33,7 @@ class Scene(NightScene):
     def __init__(self, project, verses, timeline):
         super().__init__(project, verses, timeline)
         loft, raise_ground, self.probe, lighten, skim = load("ground", "loft", "raise", "probe", "lighten", "skim")
-        self.backdrop, self.blend, self.veil = load("scene", "backdrop", "blend", "veil", include=("view", "lettering", "relief", "ship", "dunes", "loose"), RIPPLES=RIPPLES, GRAINS=GRAINS)
+        self.backdrop, self.blend, self.veil = load("scene", "backdrop", "blend", "veil", include=("view", "lettering", "relief", "ship", "dunes", "loose"), RIPPLES=RIPPLES, GRAINS=GRAINS, CLEAR_OF_HULL=CLEAR_OF_HULL, fast=True)
         t = np.arange(self.ticks) / TICKS
         wind, storm, push = (np.array([self.level(curve, s) for s in t]) for curve in ("wind", "storm", "push"))
         gust = (0.5 + 0.5 * wander(t, 20, 0.10, 0.42)).clip(0, 1.1)
