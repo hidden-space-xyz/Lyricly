@@ -1,5 +1,6 @@
 /.tools/
 /songs/
+/channel/
 output/
 .venv/
 __pycache__/
