@@ -8,13 +8,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import soundfile as sf
 import torch
+from PIL import Image
 
 from .. import ffmpeg
 from ..backgrounds import load_scene, load_thumbnail
 from ..errors import LyriclyError
 from ..geometry import frame
 from ..script import load_verses
-from .thumbnail import save_thumbnail
 
 SEGMENT_SECONDS = 55
 SEED = 7
@@ -53,12 +53,15 @@ def render_stills(project, times, folder):
 
 
 def render_thumbnail(project, output, t=None):
-    """Save the thumbnail of the song as PNG and as JPEG, at the given second or at the one that its background prefers."""
+    """Save the thumbnail of the song as a PNG file, at the given second or at the one that its background prefers."""
+    output = output.with_suffix(".png")
+    output.parent.mkdir(parents=True, exist_ok=True)
     with torch.inference_mode():
         scene = build_scene(project, load_thumbnail)
         if t is None:
             t = scene.moment() if project.thumbnail_time is None else project.thumbnail_time
-        return save_thumbnail(scene.frame(t).cpu().numpy(), output)
+        Image.fromarray(scene.frame(t).cpu().numpy()).save(output, optimize=True)
+    return output
 
 
 def render_clip(project, start, stop, output, sound, preset=ffmpeg.DEFAULT_PRESET):

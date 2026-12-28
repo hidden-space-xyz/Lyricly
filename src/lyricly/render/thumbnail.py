@@ -23,7 +23,6 @@ LEADING = 2.6 * X_HEIGHT
 MARGIN = 24
 OVERSAMPLING = 2
 EXPOSURE = 1.02
-LARGEST_JPEG = 1_950_000
 
 
 def write(text, height, x_height, stroke, baseline, left=None, widths=(W,)):
@@ -134,15 +133,3 @@ class Thumbnail:
 
     def frame(self, t, deep=False):
         return self.lens.develop(self.sign(self.LOOK.grade(self.draw(t))), EXPOSURE, deep, self.soften)
-
-
-def save_thumbnail(pixels, output):
-    """Write the picture as a PNG and as the best JPEG that every video site accepts, and return both paths."""
-    image, exact, light = Image.fromarray(pixels), output.with_suffix(".png"), output.with_suffix(".jpg")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    image.save(exact, optimize=True)
-    for quality in range(96, 58, -2):
-        image.save(light, quality=quality, subsampling=0, optimize=True, progressive=True)
-        if light.stat().st_size <= LARGEST_JPEG:
-            break
-    return exact, light

@@ -13,7 +13,7 @@ Each song has a folder named after its title, such as `songs/My Song`, with an `
 | `input/script.txt` | How each verse is shown |
 | `output/<project>.mp4` | The video |
 | `output/<project>-preview.mp4` | The last preview |
-| `output/<project>-thumbnail.png`, `.jpg` | The [thumbnail](#thumbnail) |
+| `output/<project>-thumbnail.png` | The [thumbnail](#thumbnail) |
 | `output/work/` | Intermediate files, which can be deleted: they are created again when needed |
 
 If you delete `output/work/`, run `lyricly analyze` before rendering again.
@@ -144,7 +144,7 @@ The weather and the light do not depend on the song. What changes with the momen
 lyricly thumbnail "songs/My Song" --time 113.5 --resolution 720p
 ```
 
-The size is 4K unless you ask for another `--resolution`. The PNG keeps the full quality and the JPEG weighs less than 2 MB, which is the limit of some video sites.
+The size is 4K unless you ask for another `--resolution`.
 
 ## Environment variables
 

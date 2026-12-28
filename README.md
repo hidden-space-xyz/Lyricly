@@ -96,14 +96,14 @@ And left me in the cold<ice,freeze>
 `make` runs every stage in a row. Add `--resolution`, `--fps` or `--preset` to choose the
 [size, frame rate and codec](docs/configuration.md#video-options) of the video. To refine the result, run them one by one:
 
-| Command                                  | What you can do                                                      | Writes                         |
-| ---------------------------------------- | -------------------------------------------------------------------- | ------------------------------ |
-| `lyricly analyze <project>`              | Time the words and measure the music                                 | `input/timing.json`            |
-| `lyricly script <project>`               | Get a first script, ready to edit                                    | `input/script.txt`             |
-| `lyricly stills <project> 12 47.5`       | See single frames, at the seconds you choose                         | `output/work/stills/`          |
-| `lyricly preview <project> 22-39 98-112` | Watch some fragments, joined with crossfades, before the whole video | `output/<project>-preview.mp4` |
-| `lyricly render <project>`               | Render the whole video                                               | `output/<project>.mp4`         |
-| `lyricly thumbnail <project>`            | Draw the [thumbnail](docs/configuration.md#thumbnail) of the video   | `output/<project>-thumbnail.*` |
+| Command                                  | What you can do                                                      | Writes                           |
+| ---------------------------------------- | -------------------------------------------------------------------- | -------------------------------- |
+| `lyricly analyze <project>`              | Time the words and measure the music                                 | `input/timing.json`              |
+| `lyricly script <project>`               | Get a first script, ready to edit                                    | `input/script.txt`               |
+| `lyricly stills <project> 12 47.5`       | See single frames, at the seconds you choose                         | `output/work/stills/`            |
+| `lyricly preview <project> 22-39 98-112` | Watch some fragments, joined with crossfades, before the whole video | `output/<project>-preview.mp4`   |
+| `lyricly render <project>`               | Render the whole video                                               | `output/<project>.mp4`           |
+| `lyricly thumbnail <project>`            | Draw the [thumbnail](docs/configuration.md#thumbnail) of the video   | `output/<project>-thumbnail.png` |
 
 A verse of the script looks like this:
 

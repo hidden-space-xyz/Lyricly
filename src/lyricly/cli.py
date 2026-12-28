@@ -119,8 +119,7 @@ def run_command(options):
         from .render.driver import render_thumbnail
 
         draw_words(project)
-        for path in render_thumbnail(project, options.output or project.thumbnail, options.time):
-            print(path)
+        print(f"thumbnail in {render_thumbnail(project, options.output or project.thumbnail, options.time)}")
     elif options.command == "clip":
         from .render.driver import render_clip
 
@@ -158,7 +157,7 @@ def build_parser():
     stills.add_argument("--output", type=Path, help="folder for the images")
     thumbnail = add("thumbnail", "draw the thumbnail of the video, with the title and the name of the artist")
     thumbnail.add_argument("--time", type=float, help="second of the song; thumbnail_time of song.toml, or the one that suits the background, by default")
-    thumbnail.add_argument("--output", type=Path, help="path of the image, which is saved as PNG and as JPEG")
+    thumbnail.add_argument("--output", type=Path, help="path of the PNG image")
     thumbnail.add_argument("--resolution", type=str.lower, choices=RESOLUTIONS, default="4k", help="size of the image (default: 4k)")
     preview = add("preview", "render a short sample of the video")
     preview.add_argument("ranges", type=seconds_range, nargs="*", help="fragments like 22-39.5; the start of up to four sections by default")

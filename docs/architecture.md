@@ -61,7 +61,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | `rig.py` | Movement of a camera held by hand: its pulse, the gusts, the drums and the thunder |
 | `sky.py` | Stars, ray-marched clouds, meteors and lightning |
 | `title.py` | The title of the song, written in the sky with the dust of a meteor |
-| `thumbnail.py` | `Thumbnail`, which turns the scene of a background into the cover of the video: the title, the signature, the grading and the image files |
+| `thumbnail.py` | `Thumbnail`, which turns the scene of a background into the cover of the video: the title, the signature and the grading |
 | `core.py` | Camera, noise, blur and image sampling |
 | `kernels/` | Shared CUDA kernels |
 
