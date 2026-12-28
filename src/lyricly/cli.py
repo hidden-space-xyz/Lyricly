@@ -85,7 +85,7 @@ def default_ranges(project):
 
 def run_command(options):
     if options.command == "new":
-        project = create_project(options.project, options.audio, options.lyrics, options.title, options.language)
+        project = create_project(options.project, options.audio, options.lyrics, options.title, options.artist, options.language)
         print(f"project created in {project.folder}")
         return
     project = Project(options.project)
@@ -115,6 +115,12 @@ def run_command(options):
         draw_words(project)
         for path in render_stills(project, options.times, options.output or project.work / "stills"):
             print(path)
+    elif options.command == "thumbnail":
+        from .render.driver import render_thumbnail
+
+        draw_words(project)
+        for path in render_thumbnail(project, options.output or project.thumbnail, options.time):
+            print(path)
     elif options.command == "clip":
         from .render.driver import render_clip
 
@@ -142,6 +148,7 @@ def build_parser():
     new.add_argument("--audio", type=Path, required=True)
     new.add_argument("--lyrics", type=Path, required=True)
     new.add_argument("--title", help="title of the song; the name of the folder when omitted")
+    new.add_argument("--artist", help="name that signs the thumbnail")
     new.add_argument("--language", help="language code of the lyrics, such as en or es; detected when omitted")
     add("analyze", "time every word and measure the music").add_argument("--force", action="store_true", help="repeat the stages already done")
     add("script", "write a first script automatically").add_argument("--force", action="store_true", help="replace the existing script")
@@ -149,6 +156,10 @@ def build_parser():
     stills = add("stills", "render single frames")
     stills.add_argument("times", type=float, nargs="+", help="seconds of the song")
     stills.add_argument("--output", type=Path, help="folder for the images")
+    thumbnail = add("thumbnail", "draw the thumbnail of the video, with the title and the name of the artist")
+    thumbnail.add_argument("--time", type=float, help="second of the song; thumbnail_time of song.toml, or the one that suits the background, by default")
+    thumbnail.add_argument("--output", type=Path, help="path of the image, which is saved as PNG and as JPEG")
+    thumbnail.add_argument("--resolution", type=str.lower, choices=RESOLUTIONS, default="4k", help="size of the image (default: 4k)")
     preview = add("preview", "render a short sample of the video")
     preview.add_argument("ranges", type=seconds_range, nargs="*", help="fragments like 22-39.5; the start of up to four sections by default")
     render = add("render", "render the whole video")

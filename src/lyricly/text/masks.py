@@ -45,10 +45,20 @@ def draw_word(text, name, factor, extra_ink):
     return image, x0, font.getlength(text, **options), -y0
 
 
-def stack_rows(rows):
-    """Draw rows of text centred one below the other, with the thin strokes that a large size allows."""
-    drawings = [draw_word(row, TITLE_FONT, 1.0, -FONTS[TITLE_FONT].ink) for row in rows]
-    tops = [k * TITLE_LEADING - base for k, (_, _, _, base) in enumerate(drawings)]
+def split_rows(words, count):
+    """Share the words between some rows, with the longest one as short as possible."""
+    cuts = [(0, *middle, len(words)) for middle in combinations(range(1, len(words)), count - 1)]
+    options = [[" ".join(words[a:b]) for a, b in zip(cut, cut[1:])] for cut in cuts]
+    return min(options, key=lambda rows: max(map(len, rows)))
+
+
+def stack_rows(rows, factor=1.0, ink=0.0, leading=TITLE_LEADING):
+    """Draw rows of text centred one below the other and return the image and the row of the last baseline.
+
+    The strokes are as thin as a large size allows, unless they get some ``ink``.
+    """
+    drawings = [draw_word(row, TITLE_FONT, factor, ink - FONTS[TITLE_FONT].ink) for row in rows]
+    tops = [round(k * leading * factor) - base for k, (_, _, _, base) in enumerate(drawings)]
     images = [image for image, *_ in drawings]
     top, bottom = min(tops), max(y + image.height for y, image in zip(tops, images))
     canvas = Image.new("L", (max(image.width for image in images), bottom - top))
@@ -56,16 +66,14 @@ def stack_rows(rows):
         x = (canvas.width - image.width) // 2
         box = x, y - top, x + image.width, y - top + image.height
         canvas.paste(ImageChops.lighter(canvas.crop(box), image), box)
-    return canvas
+    return canvas, tops[-1] + drawings[-1][3] - top
 
 
 def draw_title(title, width, height, x_height):
     """Draw the title in up to three rows, as large as the limits allow, and return the image and its scale."""
     words, best, scale = title.split() or [title], None, 0.0
     for count in range(1, min(3, len(words)) + 1):
-        cuts = [(0, *middle, len(words)) for middle in combinations(range(1, len(words)), count - 1)]
-        options = [[" ".join(words[a:b]) for a, b in zip(cut, cut[1:])] for cut in cuts]
-        image = stack_rows(min(options, key=lambda rows: max(map(len, rows))))
+        image, _ = stack_rows(split_rows(words, count))
         fitted = min(width / image.width, height / image.height, x_height / X_HEIGHT)
         if fitted > 1.15 * scale:
             best, scale = image, fitted

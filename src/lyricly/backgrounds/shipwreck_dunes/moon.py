@@ -8,8 +8,8 @@ import torch.nn.functional as F
 from ...geometry import frame
 from ...render.core import DEVICE, noise3d
 
-SIZE = 1024
-PHASE, SUN_HEIGHT, TILT = 35.0, 14.0, -24.0
+SMALLEST_SIZE = 1024
+TILT = -24.0
 CRATERS, SMALLEST, LARGEST = 1300, 0.45, 3.4
 SEAS = (
     (-16, 33, 18.5, 0.92), (18, 27, 11.0, 0.95), (30, 9, 13.0, 1.0), (24, 4, 7.0, 1.0), (59, 17, 7.6, 1.0), (51, -7, 10.0, 0.88), (47, -15, 5.0, 0.8), (35, -15, 5.6, 0.9),
@@ -32,10 +32,12 @@ def rough(volume, points, scale, offset=0.0):
     return F.grid_sample(volume[None, None], grid[None, None], mode="bilinear", padding_mode="border", align_corners=True)[0, 0, 0]
 
 
-def moon(radius):
-    """The lit disc, for a radius in units of the frame, with as many pixels as it takes on the screen."""
-    axis = (torch.arange(SIZE, device=DEVICE) + 0.5) / SIZE * 2.04 - 1.02
-    x, y = axis[None, :].expand(SIZE, SIZE), -axis[:, None].expand(SIZE, SIZE)
+def draw_moon(moon):
+    """The lit disc, with as many pixels as it takes on the screen."""
+    pixels = max(16, 2 * round(1.2 * 1.02 * moon.radius * frame.density))
+    side = max(SMALLEST_SIZE, 512 * math.ceil(pixels / 512))
+    axis = (torch.arange(side, device=DEVICE) + 0.5) / side * 2.04 - 1.02
+    x, y = axis[None, :].expand(side, side), -axis[:, None].expand(side, side)
     far = torch.sqrt(x * x + y * y)
     z = torch.sqrt((1 - far * far).clamp(min=1e-4))
     c, s = math.cos(math.radians(TILT)), math.sin(math.radians(TILT))
@@ -54,7 +56,7 @@ def moon(radius):
     albedo = (0.92 + 0.050 * wide + 0.060 * medium + 0.050 * fine) * (1 - sea) + (0.36 + 0.040 * wide + 0.035 * medium + 0.020 * fine) * sea
     g = torch.Generator().manual_seed(1969)
     height = torch.zeros_like(x)
-    step = 2.04 / SIZE
+    step = 2.04 / side
     for _ in range(CRATERS):
         px, py, luck = (float(v) for v in torch.rand(3, generator=g))
         px, py = 2 * px - 1, 2 * py - 1
@@ -63,7 +65,7 @@ def moon(radius):
             continue
         i, j, reach = int((px + 1.02) / step), int((1.02 - py) / step), int(1.8 * size / step) + 2
         box = slice(max(j - reach, 0), j + reach), slice(max(i - reach, 0), i + reach)
-        center = torch.stack((x[min(j, SIZE - 1), min(i, SIZE - 1)], y[min(j, SIZE - 1), min(i, SIZE - 1)], z[min(j, SIZE - 1), min(i, SIZE - 1)]))
+        center = torch.stack((x[min(j, side - 1), min(i, side - 1)], y[min(j, side - 1), min(i, side - 1)], z[min(j, side - 1), min(i, side - 1)]))
         d = torch.linalg.norm(torch.stack((x[box] - center[0], y[box] - center[1], z[box] - center[2])), dim=0) / size
         bowl = torch.where(d < 1, 0.55 * (d.clamp(max=1) ** 2.4 - 1) + 0.22, 0.22 * torch.exp(-((d - 1) / 0.24)))
         height[box] += size * 0.42 * bowl * (1 - 0.72 * sea[box])
@@ -82,9 +84,8 @@ def moon(radius):
     slope_y = (torch.roll(height, 1, 0) - torch.roll(height, -1, 0)) / (2 * step)
     normal = torch.stack((x, y, z), -1) - torch.stack((slope_x, slope_y, torch.zeros_like(x)), -1) * z[..., None].clamp(min=0.25)
     normal = normal / torch.linalg.norm(normal, dim=-1, keepdim=True)
-    phase, high = math.radians(PHASE), math.radians(SUN_HEIGHT)
+    phase, high = math.radians(moon.phase), math.radians(moon.sun)
     sun = torch.tensor([-math.sin(phase) * math.cos(high), math.sin(phase) * math.sin(high), math.cos(phase)], device=DEVICE, dtype=torch.float32)
     lit, seen = (normal @ sun).clamp(min=0), z.clamp(min=0.05)
     light = (albedo * (1.9 * lit / (lit + seen + 1e-3)).clamp(max=1.12)).clamp(max=1.2) * torch.sigmoid((1 - far) / (0.6 * step))
-    pixels = max(16, 2 * round(1.2 * 1.02 * radius * frame.density))
     return F.interpolate(light[None, None], (pixels, pixels), mode="area")[0, 0].contiguous()

@@ -7,11 +7,11 @@ from ...geometry import frame, TICKS
 from ...render.core import DEVICE, downsample, gaussian_blur
 from ...render.night import blend_colors, NightScene
 from ...render.rig import Rig, wander
-from .composition import DISC, HORIZON, title_width, WORDS_END
+from .composition import HORIZON, Moon, title_width, WORDS_END
 from .debris import Debris
 from .dunes import Dunes
 from .kernels import load
-from .moon import moon
+from .moon import draw_moon
 from .palette import COLORS, stage
 from .ship import Ship, SPOUTS, STEP
 from .storm import Storm
@@ -30,11 +30,12 @@ class Scene(NightScene):
     HORIZON = HORIZON
     WORDS_END = WORDS_END
     TITLE_WIDTH = staticmethod(title_width)
+    MOON = Moon()
 
     def __init__(self, project, verses, timeline):
         super().__init__(project, verses, timeline)
-        loft, raise_ground, self.probe, lighten, skim = load("ground", "loft", "raise", "probe", "lighten", "skim")
-        self.backdrop, self.blend, self.veil = load("scene", "backdrop", "blend", "veil", include=("view", "lettering", "relief", "ship", "dunes", "loose"), RIPPLES=RIPPLES, GRAINS=GRAINS, CLEAR_OF_HULL=CLEAR_OF_HULL, fast=True)
+        loft, raise_ground, self.probe, lighten, skim = load("ground", "loft", "raise", "probe", "lighten", "skim", **self.MOON.constants)
+        self.backdrop, self.blend, self.veil = load("scene", "backdrop", "blend", "veil", include=("view", "lettering", "relief", "ship", "dunes", "loose"), RIPPLES=RIPPLES, GRAINS=GRAINS, CLEAR_OF_HULL=CLEAR_OF_HULL, fast=True, **self.MOON.constants)
         t = np.arange(self.ticks) / TICKS
         wind, storm, push = (np.array([self.level(curve, s) for s in t]) for curve in ("wind", "storm", "push"))
         gust = (0.5 + 0.5 * wander(t, 20, 0.10, 0.42)).clip(0, 1.1)
@@ -52,8 +53,8 @@ class Scene(NightScene):
         self.dunes = Dunes(raise_ground, lighten, skim, wind, self.run, TICKS)
         self.ship = Ship(loft, self.bury, timeline, lambda s: self.level("damage", s), self.rhythm, self.speed)
         self.debris = Debris(self.ship, self.speed, lambda n: self.dunes.numbers(n, self.mounds(n / TICKS)), self.ticks)
-        self.dust = Storm(self.n1, len(SPOUTS))
-        self.moon = moon(DISC)
+        self.dust = Storm(self.n1, len(SPOUTS), self.MOON)
+        self.moon = draw_moon(self.MOON)
         self.samples = 4 if frame.density < 2 else 2
 
     def ground_state(self, t):

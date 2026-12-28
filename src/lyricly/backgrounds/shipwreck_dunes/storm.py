@@ -19,9 +19,9 @@ SPLINTERS, SPRAY = 90, 1400
 class Storm:
     """``drift`` is how far the wind has carried the sand, in metres."""
 
-    def __init__(self, n1, spouts):
+    def __init__(self, n1, spouts, moon):
         self.n1, self.shape = n1, wrap3d(noise3d(41, 96, 2.5, 1.6))
-        self.march_kernel, self.grains_kernel, self.pour_kernel, self.splinters_kernel, self.splash_kernel = load("storm", "march", "grains", "pour", "splinters", "splash", SHAPE_SIZE=self.shape.shape[-1] - 1, SHUTTER=SHUTTER, WORDS_DEPTH=WORDS_DEPTH)
+        self.march_kernel, self.grains_kernel, self.pour_kernel, self.splinters_kernel, self.splash_kernel = load("storm", "march", "grains", "pour", "splinters", "splash", SHAPE_SIZE=self.shape.shape[-1] - 1, SHUTTER=SHUTTER, WORDS_DEPTH=WORDS_DEPTH, **moon.constants)
         g = torch.Generator().manual_seed(77)
         self.seeds = torch.rand(sum(count for _, count in BOXES), 6, generator=g).to(DEVICE)
         self.threads = THREAD * spouts

@@ -49,11 +49,20 @@ class Rig:
         self.x = (0.35 + 0.55 * calm) * wander(t, 10, 0.04, 0.16) + 0.05 * buffet / 8 * wander(t, 11, 1.0, 2.5)
         self.y = (0.06 + 0.14 * calm) * wander(t, 12, 0.05, 0.22) - 0.035 * fury * kick
         self.z = 3.4 * push + 0.25 * calm * wander(t, 13, 0.06, 0.25)
+        self.held = False
+
+    def hold(self, zoom, x=0.0, z=0.0):
+        """Keep the camera still at a place and a zoom, and the words exactly where they were laid out."""
+        for values, value in ((self.zoom, zoom), (self.x, x), (self.z, z), (self.y, 0), (self.pan_x, 0), (self.pan_y, 0), (self.roll, 0)):
+            values[:] = value
+        self.held = True
 
     def at(self, n, angle):
         """The numbers that the kernels need: the view of the scene and, after it, the view of the words."""
         zoom, roll, x, y, z = (float(values[n]) for values in (self.zoom, self.roll, self.x, self.y, self.z))
         pan_x, pan_y = float(self.pan_x[n]), float(self.pan_y[n])
         words = 1 + 0.45 * (zoom - 1), pan_x * 0.85 + x / WORDS_DEPTH * FOCAL * 0.5, pan_y * 0.85 - y / WORDS_DEPTH * FOCAL * 0.5
+        if self.held:
+            words = 1.0, 0.0, 0.0
         numbers = (zoom, math.cos(roll), math.sin(roll), pan_x, pan_y, angle, x, y, z, words[0], math.cos(0.8 * roll), math.sin(0.8 * roll), *words[1:])
         return torch.tensor(numbers, device=DEVICE, dtype=torch.float32)

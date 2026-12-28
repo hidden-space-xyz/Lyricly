@@ -10,10 +10,11 @@ import soundfile as sf
 import torch
 
 from .. import ffmpeg
-from ..backgrounds import load_scene
+from ..backgrounds import load_scene, load_thumbnail
 from ..errors import LyriclyError
 from ..geometry import frame
 from ..script import load_verses
+from .thumbnail import save_thumbnail
 
 SEGMENT_SECONDS = 55
 SEED = 7
@@ -25,8 +26,8 @@ def song_duration(project):
     return sf.info(str(project.audio)).duration
 
 
-def build_scene(project):
-    """Load a project and prepare everything needed to draw its frames."""
+def build_scene(project, load=load_scene):
+    """Load a project and prepare everything needed to draw its frames with the class that ``load`` finds."""
     import numpy as np
 
     torch.manual_seed(SEED)
@@ -34,7 +35,7 @@ def build_scene(project):
     with np.load(project.require(project.features, "analyze")) as features:
         notes = features["notes"].tolist()
     timeline = project.background.Timeline(verses, song_duration(project), notes, project.curves, project.events)
-    return load_scene(project.background)(project, verses, timeline)
+    return load(project.background)(project, verses, timeline)
 
 
 def render_stills(project, times, folder):
@@ -49,6 +50,15 @@ def render_stills(project, times, folder):
             ffmpeg.save_png(scene.frame(t).cpu().numpy().tobytes(), frame.width, frame.height, path)
             paths.append(path)
     return paths
+
+
+def render_thumbnail(project, output, t=None):
+    """Save the thumbnail of the song as PNG and as JPEG, at the given second or at the one that its background prefers."""
+    with torch.inference_mode():
+        scene = build_scene(project, load_thumbnail)
+        if t is None:
+            t = scene.moment() if project.thumbnail_time is None else project.thumbnail_time
+        return save_thumbnail(scene.frame(t).cpu().numpy(), output)
 
 
 def render_clip(project, start, stop, output, sound, preset=ffmpeg.DEFAULT_PRESET):

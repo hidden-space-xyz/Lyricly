@@ -2,7 +2,8 @@
 
 The package of a background offers ``Timeline``, with the curves and the events that it takes from the song, and
 ``AREA``, where the words fit. It can also have ``SWAPS``, with the transitions that the automatic script uses instead
-of others because they suit the place better. Its module ``scene`` has ``Scene``, which draws it.
+of others because they suit the place better. Its module ``scene`` has ``Scene``, which draws it, and its module
+``thumbnail`` has ``Thumbnail``, the same scene composed for the thumbnail of the song.
 """
 
 from importlib import import_module
@@ -20,3 +21,8 @@ def load_background(name):
 def load_scene(background):
     """Import the class that draws a background."""
     return import_module(f"{background.__name__}.scene").Scene
+
+
+def load_thumbnail(background):
+    """Import the class that draws the thumbnails of a background."""
+    return import_module(f"{background.__name__}.thumbnail").Thumbnail

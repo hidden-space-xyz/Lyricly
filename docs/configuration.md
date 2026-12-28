@@ -13,6 +13,7 @@ Each song has a folder named after its title, such as `songs/My Song`, with an `
 | `input/script.txt` | How each verse is shown |
 | `output/<project>.mp4` | The video |
 | `output/<project>-preview.mp4` | The last preview |
+| `output/<project>-thumbnail.png`, `.jpg` | The [thumbnail](#thumbnail) |
 | `output/work/` | Intermediate files, which can be deleted: they are created again when needed |
 
 If you delete `output/work/`, run `lyricly analyze` before rendering again.
@@ -23,6 +24,7 @@ Only `audio` is required. Its path is relative to the `input` folder.
 
 ```toml
 title = "My song"
+artist = "My name"
 audio = "song.wav"
 language = "en"
 background = "eclipse_lake"
@@ -36,10 +38,12 @@ end = 181.0
 | Setting | Meaning |
 | --- | --- |
 | `title` | Title shown at the beginning and in the metadata of the video; the name of the folder when omitted |
+| `artist` | Name that signs the [thumbnail](#thumbnail); without it, the thumbnail only has the title. `lyricly new` writes it with `--artist` |
 | `language` | Language code of the lyrics; detected when omitted |
 | `background` | Background of the video: `eclipse_lake`, a total eclipse over a lake, which is the default, `blizzard_peaks`, a summit in the snow where a blizzard rises, or `shipwreck_dunes`, a wooden ship stranded in the desert that the wind takes apart plank by plank |
 | `linger` | Seconds that the words with an effect can stay after their verse, so that the effect is seen, unless the next verse needs their place; 0 when omitted. Some effects take a little longer by themselves |
 | `calm` | `true` to keep the movement of the words to a minimum: each verse leaves as a whole and the words are written one at a time. `false` when omitted; `lyricly new` sets it to `true` |
+| `thumbnail_time` | Second of the song that the [thumbnail](#thumbnail) shows; each background chooses one when omitted |
 | `vocals.start`, `vocals.end` | Start of the first word and end of the last one, when the analysis gets them wrong. They are applied by `analyze` |
 
 ### Curves
@@ -115,6 +119,32 @@ light_beams = [[61.9, 67.4]]
 | `lightning` | `[second, x0, x1]`: horizontal pixel at the top and at the horizon, or at the crest in `blizzard_peaks` | Very intense sections, and also the intense ones in `blizzard_peaks`, where each bolt falls on the closest drum hit |
 | `light_pulses` | Second at which the corona brightens | None |
 | `light_beams` | `[start, end]` of a vertical beam that divides the disc | None |
+
+## Thumbnail
+
+`lyricly thumbnail` draws the cover of the video: its own background at its most intense, with the title in the middle and `artist`, small, in the bottom left corner.
+
+```
+lyricly thumbnail "songs/My Song"
+```
+
+The title has the same typeface, size and place in every song, so that the thumbnails of a channel look like a series, and it is the background that is composed around it:
+
+| Background | Thumbnail |
+| --- | --- |
+| `eclipse_lake` | The eclipse on fire, a little larger so that the title fits inside the disc, with a bolt on one side |
+| `blizzard_peaks` | The summit on a blue night, with the snow of the blizzard and a bolt on one side |
+| `shipwreck_dunes` | A huge Moon over the title and the remains of the ship under it, in the ochre light of a storm |
+
+A title that is too wide takes two rows, and it only gets smaller when two are not enough. It also goes up a little when one of its letters would touch the water.
+
+The weather and the light do not depend on the song. What changes with the moment is the shape of the waves, the clouds and the snow, and how much of the ship is left. To choose another one, try it with `--time` and keep the one that you like in `thumbnail_time`:
+
+```
+lyricly thumbnail "songs/My Song" --time 113.5 --resolution 720p
+```
+
+The size is 4K unless you ask for another `--resolution`. The PNG keeps the full quality and the JPEG weighs less than 2 MB, which is the limit of some video sites.
 
 ## Environment variables
 

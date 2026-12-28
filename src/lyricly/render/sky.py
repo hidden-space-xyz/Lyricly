@@ -95,8 +95,13 @@ class Sky:
         )
 
     def march(self, start, stop, coverage, wind):
-        """March through the cloud layer for a band of rows and return light, ambient light and transmittance."""
+        """March through the cloud layer for a band of rows and return light, ambient light and transmittance.
+
+        The sky is empty when the ``coverage`` is 0.
+        """
         rows, columns = stop - start, W // GRID_STEP + 2
+        if coverage <= 0:
+            return color(0.0, 0.0, 1.0).expand(3, rows, columns)
         output = torch.empty(3, rows, columns, device=DEVICE)
         self.march_kernel(rows, columns, output, self.n1, self.cloud_shape, self.cloud_detail, start, rows, columns, float(coverage), float(wind))
         return output

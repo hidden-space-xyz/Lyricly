@@ -38,7 +38,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 
 ## Text
 
-`masks.py` draws each word at a large size. `layout.py` tries row groupings, gaps and sizes for every verse and keeps the one that best fills the area that the background leaves for the words, using the outline of the ink so that rows interlock without touching. Both steps are skipped while the words, their styles, the fonts, the area and this code stay the same. `masks.py` also draws the title, in up to three rows, when a scene is created.
+`masks.py` draws each word at a large size. `layout.py` tries row groupings, gaps and sizes for every verse and keeps the one that best fills the area that the background leaves for the words, using the outline of the ink so that rows interlock without touching. Both steps are skipped while the words, their styles, the fonts, the area and this code stay the same. `masks.py` also draws the title, in up to three rows, when a scene is created, and the texts of the thumbnail.
 
 ## Animation
 
@@ -50,7 +50,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 
 | Module | Responsibility |
 | --- | --- |
-| `driver.py` | Stills, previews and whole songs, split between processes |
+| `driver.py` | Stills, thumbnails, previews and whole songs, split between processes |
 | `scene.py` | `Scene`, the base of every background |
 | `night.py` | `NightScene`, the base of the backgrounds under the stars: sky, title and camera tilt |
 | `lyrics.py` | Computes the state of each word at an instant and composes the layer of the words and the layer of their reflection |
@@ -61,6 +61,7 @@ audio + lyrics.txt ──analysis──▶ timing.json, features.npz
 | `rig.py` | Movement of a camera held by hand: its pulse, the gusts, the drums and the thunder |
 | `sky.py` | Stars, ray-marched clouds, meteors and lightning |
 | `title.py` | The title of the song, written in the sky with the dust of a meteor |
+| `thumbnail.py` | `Thumbnail`, which turns the scene of a background into the cover of the video: the title, the signature, the grading and the image files |
 | `core.py` | Camera, noise, blur and image sampling |
 | `kernels/` | Shared CUDA kernels |
 
@@ -84,9 +85,10 @@ Each folder of `backgrounds/` is a background, and its name is the value of `bac
 | `eclipse.py` | Corona, flames and prominences |
 | `water.py` | A spectral ocean surface that reflects everything above |
 | `shore.py` | Hills and forest |
+| `thumbnail.py` | How the scene is composed for the thumbnail |
 | `kernels/`, `assets/` | CUDA kernels and images that only this background uses |
 
-`blizzard_peaks` has the same `__init__.py`, `composition.py`, `timeline.py`, `palette.py` and `scene.py`, and these files of its own:
+`blizzard_peaks` has the same `__init__.py`, `composition.py`, `timeline.py`, `palette.py`, `scene.py` and `thumbnail.py`, and these files of its own:
 
 | File | Contents |
 | --- | --- |
@@ -94,7 +96,7 @@ Each folder of `backgrounds/` is a background, and its name is the value of `bac
 | `blizzard.py` | Snow blown off the crests, ray-marched gusts of powder and flakes at every distance |
 | `trees.py` | Firs that bend with the wind |
 
-`shipwreck_dunes` also has the five common files, and these:
+`shipwreck_dunes` also has the six common files, and these:
 
 | File | Contents |
 | --- | --- |
@@ -116,7 +118,8 @@ Create a folder in `backgrounds/`; nothing else has to be registered.
 1. In `__init__.py`, define `AREA`, the shape that the words fill, and `Timeline`, a subclass of the one in `timeline.py`. Its `MOODS` are the curves that follow the intensity of the song, its `EVENTS` are the one-off events, and `place_events` gives them their automatic moments. `LEADS` says how many seconds before its end a section starts to change into the next one, when it is not the usual time. It can also define `SWAPS`, with the transitions that the automatic script uses here instead of others: over the desert, the words explode into sand and not into sparks. This file must not import PyTorch.
 2. In `scene.py`, define `Scene`, a subclass of the one in `render/scene.py`, with a `draw` method that returns the picture in linear light.
 3. If it has its own kernels, put them in a `kernels` folder with a `load` like the one of the lake. Its `include` compiles other files before each one, from the folder or from the ones that `render/kernels` shares: `view.cu`, with what a camera held by hand sees at each pixel, `lettering.cu`, which reads the layer of the words, and `relief.cu`, with the noise that shapes the ground.
-4. Describe its curves and events in [configuration.md](configuration.md).
+4. In `thumbnail.py`, define `Thumbnail`, a subclass of the one in `render/thumbnail.py` and of the `Scene` of the background, which must be a `NightScene`. Its `CURVES` are the values that the curves have there, whatever the song does, `WIDTHS` the room that the title has and `LOOK` how the picture is graded. The title does not move: compose the background around it, and make `moment` return the second that suits it best. Without this file everything works except `lyricly thumbnail`.
+5. Describe its curves, its events and its thumbnail in [configuration.md](configuration.md).
 
 This is a complete background, with the words over a glow that follows the song:
 
