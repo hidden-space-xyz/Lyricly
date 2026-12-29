@@ -10,7 +10,7 @@ BOLT_SEED, BOLT_PATH, BOLT_AGE = 40, (1560, 1700), 0.02
 
 
 class Thumbnail(thumbnail.Thumbnail, Scene):
-    CURVES = {"swell": 1.13, "fire": 1.14, "heat": 0.9445, "silt": 0.86, "clouds": 0.53, "wind": 3.26, "light": 1.21, "zoom": 1.12}
+    FIXED_CURVES = {"swell": 1.13, "fire": 1.14, "heat": 0.9445, "silt": 0.86, "clouds": 0.53, "wind": 3.26, "light": 1.21, "zoom": 1.12}
     INK = 1.20, 1.15, 1.06
     WIDTHS = 1180, 960
     LOOK = Look(gain=1.12, contrast=1.10, pivot=0.30)

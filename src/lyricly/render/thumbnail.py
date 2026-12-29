@@ -95,12 +95,12 @@ class Card:
 class Thumbnail:
     """What turns the scene of a background under the stars into a thumbnail, which is its ``frame``.
 
-    Each background extends it together with its own ``Scene``. ``CURVES`` are the values that some curves have here,
+    Each background extends it together with its own ``Scene``. ``FIXED_CURVES`` are the values that some curves have here,
     whatever the song does, and ``TILT`` is the angle of the camera. ``INK`` is the light of the title, ``WIDTHS`` the
     room that it has with one row and with two, and ``LOOK`` grades the picture once the title is in it.
     """
 
-    CURVES = {}
+    FIXED_CURVES = {}
     TILT = 0.0
     INK = 1.0, 0.96, 0.88
     WIDTHS = 1240, 1240
@@ -110,7 +110,7 @@ class Thumbnail:
         super().__init__(project, verses, timeline)
         self.lyrics = Card(write(project.title, self.lyrics.shapes.rows, widths=self.WIDTHS, **TITLE), self.INK)
         self.signature = write(project.artist, frame.height, **ARTIST) if project.artist else None
-        self.curves = self.curves | {name: [(0.0, value)] for name, value in self.CURVES.items()}
+        self.curves = self.curves | {name: [(0.0, value)] for name, value in self.FIXED_CURVES.items()}
         self.titles, self.blackouts, timeline.shooting_stars = [], [], []
         self.angles[:] = self.TILT
         self.lens.steady = True

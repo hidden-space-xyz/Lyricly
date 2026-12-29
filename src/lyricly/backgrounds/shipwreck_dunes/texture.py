@@ -27,7 +27,7 @@ def ripples():
     g = torch.Generator().manual_seed(5)
     h = (0.02 * torch.randn(RIPPLES, RIPPLES, generator=g)).to(DEVICE)
     g = torch.Generator(DEVICE).manual_seed(6)
-    column = torch.arange(RIPPLES, device=DEVICE).expand(RIPPLES, RIPPLES)
+    column = torch.arange(RIPPLES, device=DEVICE)
     for _ in range(STEPS):
         lifted = CARRIED * (1 - SHELTERED * torch.sigmoid(14 * (shift(h, 1) - shift(h, -1)))) * (0.85 + 0.3 * torch.rand(h.shape, generator=g, device=DEVICE))
         reach = (HOP + GAIN * h).clamp(1, 60)

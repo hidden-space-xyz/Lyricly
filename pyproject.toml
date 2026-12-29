@@ -35,3 +35,14 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 lyricly = ["assets/fonts/*", "render/kernels/*.cu", "backgrounds/*/kernels/*.cu", "backgrounds/*/assets/**/*"]
+
+[tool.uv]
+environments = ["sys_platform == 'win32'", "sys_platform == 'linux'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cuda" }
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true

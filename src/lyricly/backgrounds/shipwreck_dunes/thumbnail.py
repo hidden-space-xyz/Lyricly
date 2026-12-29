@@ -15,7 +15,7 @@ WRECKED = 0.66
 class Thumbnail(thumbnail.Thumbnail, Scene):
     """The colours are the ones of a storm, but the air is clear enough to see the ship."""
 
-    CURVES = {"storm": 0.92, "clouds": 0.0, "light": 1.1, "trickle": 0.63}
+    FIXED_CURVES = {"storm": 0.92, "clouds": 0.0, "light": 1.1, "trickle": 0.63}
     TILT = 0.078
     INK = 0.294, 0.291, 0.282
     LOOK = Look(gain=3.3, contrast=1.45, pivot=0.26, saturation=1.35, shadows=(0.96, 0.99, 1.08), lights=(1.08, 1.00, 0.86), split=0.08)

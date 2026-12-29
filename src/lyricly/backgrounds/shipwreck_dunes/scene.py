@@ -54,7 +54,7 @@ class Scene(NightScene):
         self.ship = Ship(loft, self.bury, timeline, lambda s: self.level("damage", s), self.rhythm, self.speed)
         self.debris = Debris(self.ship, self.speed, lambda n: self.dunes.numbers(n, self.mounds(n / TICKS)), self.ticks)
         self.dust = Storm(self.n1, len(SPOUTS), self.MOON)
-        self.moon = draw_moon(self.MOON)
+        self.moon_disc = draw_moon(self.MOON)
         self.samples = 4 if frame.density < 2 else 2
 
     def ground_state(self, t):
@@ -94,7 +94,7 @@ class Scene(NightScene):
         shared = torch.empty(4, *size, device=DEVICE)
         self.backdrop(
             *size, shared, stars.contiguous(), clouds.contiguous(), camera.height, sum(trails).contiguous() if trails else colors, len(trails), ground, crests, lights, *lights.shape[1:], self.dunes.ripples, self.dunes.speckle,
-            self.ship.hull, planks, pose, loose, count, rig, colors, self.n1, self.n3, self.moon, len(self.moon), *size, self.samples, float(t), light, storm, drift, flow, run,
+            self.ship.hull, planks, pose, loose, count, rig, colors, self.n1, self.n3, self.moon_disc, len(self.moon_disc), *size, self.samples, float(t), light, storm, drift, flow, run,
         )
         img, depth = shared[:3], shared[3].contiguous()
         dust = self.dust.dust(depth, rig, drift, storm)
